@@ -22,7 +22,9 @@ they are exactly what a striker is expected to produce.
 
 Per-action z-scores are shrunk toward 0 by sample size (a player needs
 enough of an action type before their deviation counts), then aggregated to
-a per-player competence rating that is position-fair by construction.
+a per-player competence rating that is position-fair by construction, and
+shrunk once more by the player's total action count (``PLAYER_SHRINKAGE_K``)
+so a small sample can't top the table on a few standout actions.
 
 `value_col` defaults to `skm` but can be `delta_p` or any per-action value.
 Requires a `position_group` column on the actions (see
@@ -48,6 +50,12 @@ logger = logging.getLogger(__name__)
 PLAYER_COMPETENCE_PARQUET = DATA_PROCESSED / "player_competence.parquet"
 
 SHRINKAGE_K = 20  # a player needs ~K actions of a type before full weight
+# Player-level shrinkage: competence × n / (n + K) over all of a player's
+# actions, so a thin sample can't top the table. K chosen on held-out data:
+# split games in half, score one half, predict the other half's raw
+# competence. K=400 beat no player-level shrinkage on 4/4 random splits
+# (+0.007..+0.035 Spearman) and beat raising SHRINKAGE_K instead.
+PLAYER_SHRINKAGE_K = 400
 MIN_BUCKET = 30  # (position, action_type) buckets smaller than this are pooled
 
 
@@ -63,6 +71,7 @@ def competence_scores(
     min_actions: int = 400,
     shrinkage_k: int = SHRINKAGE_K,
     include_substitutes: bool = True,
+    player_shrinkage_k: float = PLAYER_SHRINKAGE_K,
 ) -> pd.DataFrame:
     """
     Per-player position-relative competence.
@@ -127,6 +136,10 @@ def competence_scores(
         )
 
     board = pt.groupby("player_id").apply(_agg, include_groups=False).reset_index()
+    board["competence_raw"] = board["competence"]
+    board["competence"] = board["competence_raw"] * (
+        board["n_actions"] / (board["n_actions"] + player_shrinkage_k)
+    )
     board = board[board["n_actions"] >= min_actions].copy()
     board["competence_rank"] = board["competence"].rank(ascending=False)
     return board.sort_values("competence", ascending=False)
@@ -138,6 +151,8 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--output", default=str(PLAYER_COMPETENCE_PARQUET))
     parser.add_argument("--value-col", default="skm")
     parser.add_argument("--min-actions", type=int, default=400)
+    parser.add_argument("--player-shrinkage-k", type=float, default=PLAYER_SHRINKAGE_K,
+                        help="Shrink competence by n/(n+K) over a player's actions (0 = off)")
     parser.add_argument("--starters-only", action="store_true",
                         help="Drop actions from substitute appearances (no lineup position)")
     args = parser.parse_args(argv)
@@ -148,6 +163,7 @@ def main(argv: Optional[list] = None) -> int:
         value_col=args.value_col,
         min_actions=args.min_actions,
         include_substitutes=not args.starters_only,
+        player_shrinkage_k=args.player_shrinkage_k,
     )
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     board.to_parquet(args.output, index=False)

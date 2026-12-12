@@ -29,7 +29,7 @@ pressure context on top of it**.
 | **Moments / v2 credits** | value pipeline | Segment matches; roll value up per moment; share across involved players |
 | **v3 — Position-normalized** | value pipeline | Players compared to positional peers, not the whole league |
 | **360 geometry** | value pipeline | Real defender positions (StatsBomb 360) refit the difficulty model |
-| **v4 — Competence (BASE)** | **headline** | Each action scored vs positional-peer expectation for that type. Decoupled from goals+assists (ρ≈+0.03); surfaces Kanté (17th) and other ball-winners with zero output |
+| **v4 — Competence (BASE)** | **headline** | Each action scored vs positional-peer expectation for that type. Decoupled from goals+assists (ρ≈+0.03); surfaces Kanté (18th) and other ball-winners with zero output |
 | **v5 — Contextual layers** | **on v4** | Context-weighted decisive actions (goals/assists/saves/line-breaks/tackles — low-xG & comeback/late/result-swinging weighted up) + a press-breaking component |
 
 Full validation numbers: [RESULTS.md](RESULTS.md).
@@ -50,7 +50,7 @@ Built on event data (`skm.models.contextual`, `skm-build-v5`):
   QF → SF → **Final**; the WC final scores ~1.66× a group game). Fixes the
   stub `opponent_quality` (was constant 1.0).
 
-Result on the 216-match sample: ρ(v5, goals) ≈ **−0.02** (decisive actions
+Result on the 216-match sample: ρ(v5, goals) ≈ **−0.01** (decisive actions
 rewarded heavily but *within context*, not by raw output); top-40 spans
 every position with centre-backs leading.
 

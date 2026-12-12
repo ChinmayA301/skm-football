@@ -123,3 +123,24 @@ def test_substitute_appearances_count_toward_competence():
 
     starters = competence_scores(_actions(rows), min_actions=20, include_substitutes=False)
     assert 1 not in set(starters["player_id"])  # 15 < 20 without sub actions
+
+
+def test_player_level_shrinkage_favours_larger_samples():
+    """Same per-action quality, different volume: the larger sample ranks higher,
+    and K=0 disables the player-level shrinkage."""
+    tackle = _type_id("tackle")
+    rows = []
+    for p in range(2, 12):
+        for _ in range(4):
+            rows.append({"player_id": p, "position_group": "DM", "type_id": tackle, "skm": 0.01})
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 0.05}] * 30
+    rows += [{"player_id": 7, "position_group": "DM", "type_id": tackle, "skm": 0.05}] * 300
+
+    board = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=100)
+    b = board.set_index("player_id")
+    assert b.loc[7, "competence"] > b.loc[1, "competence"]
+    assert b.loc[1, "competence"] < b.loc[1, "competence_raw"]
+
+    off = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=0)
+    o = off.set_index("player_id")
+    assert (o["competence"] == o["competence_raw"]).all()

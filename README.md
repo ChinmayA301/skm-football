@@ -4,10 +4,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://skm-football.streamlit.app/)
 
-![Position mix of each metric's top 40: competence puts 7 centre-backs in the top 40, VAEP 5, goals+assists none](docs/assets/metric_position_balance.png)
+![Position mix of each metric's top 40: competence puts 6 centre-backs in the top 40, VAEP 5, goals+assists none](docs/assets/metric_position_balance.png)
 
 <sub>Rank by output and no centre-back makes the top 40; by VAEP, five; by competence,
-seven. Full numbers and caveats in [docs/RESULTS.md](docs/RESULTS.md).</sub>
+six. Full numbers and caveats in [docs/RESULTS.md](docs/RESULTS.md).</sub>
 
 ### ▶ [Try the live dashboard](https://skm-football.streamlit.app/)
 
@@ -21,7 +21,7 @@ a *positional peer* does with that action type, so it measures
 **position-specific competence, not attacking intent**. On 216 open-data
 matches it is largely decoupled from output — ρ(competence, goals+assists) =
 **+0.03** — and surfaces ball-winners and defenders outcome metrics miss
-(Kanté ranks 17th of 233 with *zero* goals or assists). **v5** layers
+(Kanté ranks 18th of 233 with *zero* goals or assists). **v5** layers
 context-weighted decisive actions (a low-xG comeback winner ≫ a high-xG
 tap-in), press-breaking, and match importance (opponent strength ×
 competition stage) on top.
@@ -160,6 +160,7 @@ Reports write to `data/reports/` (not committed; regenerate after building score
 | Limit | Why it's there |
 |---|---|
 | ρ(v3, progressive/90) is barely positive (+0.07) | The position-normalization fix works, but the effect is modest — next lever is moment-type weighting, not more tuning |
+| Competence ranks are noisy for individual players | Split-half reliability is ~0.29 (score half a player's matches, predict the other half); a player-level shrinkage tuned on held-out data keeps thin samples off the top, but ranks a few places apart aren't meaningful |
 | 216-match sample mixes club and tournament contexts | Not full seasons; FotMob benchmark coverage is Bundesliga-only |
 | Off-ball involvement not credited | StatsBomb 360 samples positions at event time only, not continuously |
 | Position/weight priors are hand-set, not fitted | Disclosed and clipped to modest ranges (see [docs/RESULTS.md](docs/RESULTS.md)) |
