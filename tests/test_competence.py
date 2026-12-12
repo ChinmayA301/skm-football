@@ -100,3 +100,63 @@ def test_shrinkage_dampens_small_samples():
     c = board.set_index("player_id")["competence"]
     # same per-action quality, but B's larger sample earns more credit
     assert c.loc[2] > c.loc[1]
+
+
+def test_substitute_appearances_count_toward_competence():
+    """Actions with no lineup position (sub appearances) take the player's
+    modal position and count; a player who never started stays out."""
+    tackle = _type_id("tackle")
+    rows = []
+    for p in range(2, 12):
+        for _ in range(4):
+            rows.append({"player_id": p, "position_group": "DM", "type_id": tackle, "skm": 0.01})
+    # player 1: 15 actions as a starting DM + 10 as a substitute (no position)
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 0.05}] * 15
+    rows += [{"player_id": 1, "position_group": None, "type_id": tackle, "skm": 0.05}] * 10
+    # player 50: only ever a substitute, never observed in a position
+    rows += [{"player_id": 50, "position_group": None, "type_id": tackle, "skm": 0.05}] * 30
+
+    board = competence_scores(_actions(rows), min_actions=20).set_index("player_id")
+    assert board.loc[1, "n_actions"] == 25  # 15 starts + 10 sub actions
+    assert board.loc[1, "pos"] == "DM"
+    assert 50 not in board.index
+
+    starters = competence_scores(_actions(rows), min_actions=20, include_substitutes=False)
+    assert 1 not in set(starters["player_id"])  # 15 < 20 without sub actions
+
+
+def test_player_level_shrinkage_favours_larger_samples():
+    """Same per-action quality, different volume: the larger sample ranks higher,
+    and K=0 disables the player-level shrinkage."""
+    tackle = _type_id("tackle")
+    rows = []
+    for p in range(2, 12):
+        for _ in range(4):
+            rows.append({"player_id": p, "position_group": "DM", "type_id": tackle, "skm": 0.01})
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 0.05}] * 30
+    rows += [{"player_id": 7, "position_group": "DM", "type_id": tackle, "skm": 0.05}] * 300
+
+    board = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=100)
+    b = board.set_index("player_id")
+    assert b.loc[7, "competence"] > b.loc[1, "competence"]
+    assert b.loc[1, "competence"] < b.loc[1, "competence_raw"]
+
+    off = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=0)
+    o = off.set_index("player_id")
+    assert (o["competence"] == o["competence_raw"]).all()
+
+
+def test_rank_based_option_ignores_outlier_magnitude():
+    """Rank-based scoring: one huge action can't outweigh consistent quality."""
+    tackle = _type_id("tackle")
+    rows = []
+    for p in range(2, 12):
+        rows += [{"player_id": p, "position_group": "DM", "type_id": tackle, "skm": 0.01 * p}] * 4
+    # player 1: one enormous action, rest below peers; player 7: steadily above
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 5.0}]
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 0.0}] * 29
+    rows += [{"player_id": 7, "position_group": "DM", "type_id": tackle, "skm": 0.2}] * 30
+    raw = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=0).set_index("player_id")
+    rk = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=0, rank_based=True).set_index("player_id")
+    assert rk.loc[7, "competence"] > rk.loc[1, "competence"]
+    assert rk.loc[1, "competence"] < raw.loc[1, "competence"]
