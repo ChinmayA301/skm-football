@@ -161,6 +161,44 @@ a Kondogbia pass under pressure in the 78th minute of a tied La Liga
 match — through every component of the v1 formula, and contrasts it with
 a routine pass carrying nearly identical raw ΔP.
 
+## v6 Phase 2: SKM-AQ (situational expectation), a negative result
+
+SKM-AQ (`skm.models.action_quality`) replaces competence's bucket mean with
+a learned, out-of-fold expectation: ΔP − E[ΔP | pre-action context]. The
+context is location, distance and angle to goal, clock, score difference,
+pressure / 360 defender counts and position. The test was whether AQ makes
+player scores more reliable. Method: split games in half (4 seeds), take
+players with ≥100 actions in each half, and correlate the two halves
+(`scripts/aq_reliability.py`):
+
+| Metric | Pooled | Within position |
+|---|---|---|
+| Competence (z-scored, current default) | 0.265 | 0.252 |
+| Competence, rank-based (`--rank-based`) | 0.426 | 0.407 |
+| SKM-AQ situation, raw residual | 0.122 | 0.106 |
+| SKM-AQ situation, ranked within (position, type) | 0.420 | 0.411 |
+| Rank by action type only (no position bucket) | 0.784 | 0.407 |
+
+**Findings.**
+* **The situation model adds no reliability.** Ranked AQ (0.411) is level
+  with rank-based competence (0.407), and the raw residual is worse than
+  either, because shot residuals dominate it.
+  * `decision` and `execution` feature sets were worse still (pooled: 0.06 /
+    0.07 raw, 0.40 / 0.25 ranked).
+  * At this sample size (216 games), knowing the situation does not separate
+    players better than knowing their position and action type.
+* **Rank-based scoring is the real lever.** It is more reliable than the
+  z-scored default within position, not just pooled (0.41 vs 0.25).
+* **Pooled reliability can mislead.** Ranking by action type alone looks
+  very reliable (0.78), but its top 40 is 32 centre-backs and 7 goalkeepers.
+  It measures a player's job, not how well they do it, and within position it
+  falls to the same 0.41. Report reliability within position from now on.
+
+SKM-AQ stays in the codebase as an experimental module. It is not used in any
+score. Validating against an independent label (PFF FC's per-event player
+grades for WC 2022; see [PFF_WC2022.md](PFF_WC2022.md)) is the test that
+matters next, since reliability alone can't tell skill from a stable bias.
+
 ## What's still open
 
 - **v3's progressive correlation is barely positive** (+0.07), not strongly

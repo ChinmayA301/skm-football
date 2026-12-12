@@ -100,7 +100,12 @@ calibration) so SKM can say *why* an action mattered, not only how much.
 2. **Pre-action context** — a per-action snapshot (minute, score, role,
    importance, nearby defenders from 360, historical competence). Fields
    that can't be observed (fatigue, instructions) are stored as missing,
-   never imputed.
+   never imputed. *Status (2026-12):* `skm.models.action_quality` builds the
+   context and fits out-of-fold E[ΔP | context]. The resulting SKM-AQ is
+   **not more reliable** than rank-based competence (0.41 vs 0.41 within
+   position; [RESULTS.md](RESULTS.md#v6-phase-2-skm-aq-situational-expectation-a-negative-result)).
+   Next: validate against PFF FC grades ([PFF_WC2022.md](PFF_WC2022.md)) and
+   train on OpenPlay's larger samples ([OPENPLAY_AUDIT.md](OPENPLAY_AUDIT.md)).
 3. **Decision quality** — split each action into decision, execution,
    difficulty and realised impact. Execution reuses SKM-AQ from
    [ELITE_ATTACKER_STUDY.md](ELITE_ATTACKER_STUDY.md); decision needs the
