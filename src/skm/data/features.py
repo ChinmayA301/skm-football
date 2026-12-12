@@ -201,6 +201,9 @@ def _flatten_flat_events(events: pd.DataFrame, match_row: pd.Series) -> pd.DataF
     if "dribble_outcome" in df.columns:
         mask = df["event_type"] == "Dribble"
         df.loc[mask, "outcome"] = df.loc[mask, "dribble_outcome"]
+    if "shot_outcome" in df.columns:
+        mask = df["event_type"] == "Shot"
+        df.loc[mask, "outcome"] = df.loc[mask, "shot_outcome"]
 
     df["under_pressure"] = df.get("under_pressure", False)
     df["under_pressure"] = df["under_pressure"].astype(object).where(df["under_pressure"].notna(), False).astype(bool)
@@ -268,6 +271,8 @@ def _flatten_nested_events(events: pd.DataFrame, match_row: pd.Series) -> pd.Dat
     df["minute"] = df["minute"].astype(int)
     df["second"] = df.get("second", 0).fillna(0).astype(int)
     df["outcome"] = None
+    shot_outcome = _sub_field(df, "shot_outcome", "shot", "outcome").map(_nested_name)
+    df.loc[df["event_type"] == "Shot", "outcome"] = shot_outcome[df["event_type"] == "Shot"]
     df["body_part"] = None
     df["pass_type"] = None
     df["shot_xg"] = pd.to_numeric(_sub_field(df, "shot_statsbomb_xg", "shot", "statsbomb_xg"), errors="coerce")

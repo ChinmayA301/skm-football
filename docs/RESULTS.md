@@ -2,7 +2,17 @@
 
 Headline findings, reproducible from this repo on StatsBomb open data
 (216 matches: Bundesliga 23/24, World Cup 2022, Euro 2024, Ligue 1 22/23,
-La Liga 20/21 — 487,561 scored actions, 233 players with ≥400 actions).
+La Liga 20/21 — 487,496 scored actions, 233 players with ≥400 actions).
+
+> **Rebuilt 2026-12-12.** All numbers below come from a clean end-to-end
+> rebuild. It changed several headline figures, for three reasons:
+> (1) the previously committed data predated the July position-mapping fix
+> (wide midfielders were still CM); (2) shot outcomes were never stored in
+> `events.parquet`, so every earlier "goals+assists" figure was **assists
+> only**; (3) v5 now links assists and faced-shot xG by event id. On its own,
+> (3) barely moves v5 (rank ρ 0.999 vs the old minute join, same top 40).
+> VAEP retraining under current library versions also shifts ΔP (rank ρ 0.89
+> vs the previous run on identical actions).
 
 ## The headline: SKM measures position competence, not attacking intent
 
@@ -13,8 +23,8 @@ and **v5 layers decisive-action + match context on top of it**.
 
 | Layer | Role | Headline result |
 |---|---|---|
-| **v4 — Competence** | **BASE** | Each action scored vs positional-peer expectation for that type. **ρ(competence, goals+assists) = −0.01** — fully decoupled from output. Surfaces Van Dijk, Rüdiger, Kanté with *zero* goals; top-40 holds 9 centre-backs vs G+A's 1. |
-| **v5 — Contextual** | on v4 | Context-weighted decisive actions (low-xG & comeback/late/knockout weighted up) + press-breaking + match importance (opponent strength × competition stage). ρ(v5, goals) = −0.07 — decisive rewarded *within context*, not by tally. |
+| **v4 — Competence** | **BASE** | Each action scored vs positional-peer expectation for that type. **ρ(competence, goals+assists) = +0.09** — largely decoupled from output. Kanté ranks 15th with *zero* goals or assists; top-40 holds 7 centre-backs vs VAEP's 5 and G+A's 0. |
+| **v5 — Contextual** | on v4 | Context-weighted decisive actions (low-xG & comeback/late/knockout weighted up) + press-breaking + match importance (opponent strength × competition stage). ρ(v5, goals) = +0.03 — decisive rewarded *within context*, not by tally. |
 
 See "Position competence vs traditional metrics" below for the full comparison.
 
@@ -33,8 +43,8 @@ The project set two falsifiable targets before running any position-level fix:
 
 | Target | v1 | v2 | v3 | Met? |
 |---|---|---|---|---|
-| ρ(SKM, ΔP) < 0.99 (not a VAEP clone) | 0.996 | 0.959 | **0.868** | ✅ |
-| ρ(SKM, progressive actions/90) > 0 (doesn't punish structural work) | −0.13 | −0.21 | **+0.06** | ✅ |
+| ρ(SKM, ΔP) < 0.99 (not a VAEP clone) | 0.996 | 0.959 | **0.885** | ✅ |
+| ρ(SKM, progressive actions/90) > 0 (doesn't punish structural work) | −0.13 | −0.21 | **+0.07** | ✅ |
 
 v2 alone did not pass the second target — moment-sharing by touch share
 initially made it *worse* by channeling value toward attackers present in
@@ -58,40 +68,42 @@ outcome metrics miss:
 
 | Competence vs… | Spearman ρ |
 |---|---|
-| Goals + Assists /90 | **−0.01** |
-| Assists /90 | −0.05 |
-| xG /90 | +0.10 |
-| Progressive actions /90 | +0.03 |
-| VAEP ΔP /90 | +0.48 |
-| SKM v1 /90 | +0.47 |
+| Goals + Assists /90 | **+0.09** |
+| Assists /90 | +0.04 |
+| xG /90 | +0.17 |
+| Progressive actions /90 | +0.24 |
+| VAEP ΔP /90 | +0.40 |
+| SKM v1 /90 | +0.39 |
 
 **Who each metric's top-40 rewards** (position mix — regenerate with
 `python scripts/make_position_balance_chart.py`):
 
 | Metric | Attackers (W+ST) | Defenders (CB+FB) | Midfield (DM+CM+AM) | GK | of which CB |
 |---|---|---|---|---|---|
-| Goals+assists /90 | 23 | 11 | 6 | 0 | 1 |
-| VAEP ΔP /90 | 18 | 11 | 8 | 3 | 3 |
-| **Competence (v4)** | **14** | **16** | **10** | 0 | **9** |
+| Goals+assists /90 | 26 | 7 | 7 | 0 | 0 |
+| VAEP ΔP /90 | 16 | 12 | 9 | 3 | 5 |
+| **Competence (v4)** | **18** | **14** | **8** | 0 | **7** |
 
-The sharpest single number is the last column: ranking by output puts **one**
-centre-back in the top 40, VAEP three, competence **nine**.
+The sharpest single number is the last column: ranking by output puts **no**
+centre-back in the top 40, VAEP five, competence **seven**. The gap to VAEP
+is narrower than earlier (stale) data showed, and competence's top 40 holds
+slightly *more* attackers than VAEP's.
 
 > **Why G+A is ranked per 90 here.** Raw goals+assists cannot rank this sample.
-> Only 30 of the 233 qualified players have more than 2 G+A and **24 are tied at
-> exactly 2**, so a "top 40 by G+A total" admits 10 of those 24 arbitrarily and
+> 98 of the 233 qualified players have zero G+A and **17 are tied at exactly 2**,
+> so a "top 40 by G+A total" breaks large ties arbitrarily and
 > its position mix reflects the tie-break, not the football. Per-90 is
 > continuous, ties-free, and the like-for-like comparison against VAEP /90.
 
-The "uncovered" players — high competence, **zero** goals+assists — are
-Van Dijk, Rüdiger, Min-jae Kim, Kanté, Kovačić, Højbjerg, Amrabat, Schär:
-centre-backs and ball-winning midfielders ranked 17th–80th by competence and
-dead-last (183rd) by output. On the same PL 2015/16 that buried Kanté in v3,
+The "uncovered" players — high competence, **zero** goals+assists — include
+Kanté (15th of 212), Reijnders (16th), Kovačić (26th), Orban (31st), Süle
+(37th), Yoshida (42nd) and Højbjerg (43rd), tied last by output. Van Dijk
+(54th) and Rüdiger (64th) sit mid-table rather than near the top. On the same PL 2015/16 that buried Kanté in v3,
 competence lifts him to **#24**.
 
 **Honest caveats:** the very top-10 is still winger-heavy (elite dribblers
 score high vs winger peers — but with ρ(goals)≈0 it's competence, not intent);
-competence still correlates 0.48 with VAEP (a role-relative lens *on*
+competence still correlates 0.40 with VAEP (a role-relative lens *on*
 possession value); goalkeepers rank via distribution. It is not claimed to
 beat VAEP/xT on any task — it answers a different question (role competence).
 
@@ -136,7 +148,7 @@ a routine pass carrying nearly identical raw ΔP.
 
 ## What's still open
 
-- **v3's progressive correlation is barely positive** (+0.06), not strongly
+- **v3's progressive correlation is barely positive** (+0.07), not strongly
   so. The next lever is moment-type value weighting, not more tuning.
 - **Expert-preference calibration** is scaffolded (Bradley-Terry reward
   model over pairwise moment judgments) but unfit — it needs real labeled

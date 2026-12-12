@@ -78,11 +78,11 @@ tab_comp, tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(
 MOMENT_COLORS = {"open_play": "#2a78d6", "transition": "#1baf7a", "set_piece": "#eda100"}
 
 with tab_comp:
-    st.subheader("Competence (v4) — position-relative, decoupled from output")
+    st.subheader("Competence (v4) — position-relative, largely decoupled from output")
     st.caption(
         "Each action scored against what a *positional peer* does with that "
         "action type. Measures position-specific competence, **not** attacking "
-        "intent — ρ(competence, goals+assists) ≈ −0.01 on the sample. "
+        "intent — ρ(competence, goals+assists) ≈ +0.09 on the sample. "
         "v5 layers context-weighted decisive actions + press-breaking on top."
     )
     try:

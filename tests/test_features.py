@@ -60,3 +60,27 @@ def test_add_event_links_reads_nested_dicts():
         }
     )
     assert add_event_links(df).loc[0, "pass_assisted_shot_id"] == "s9"
+
+
+def test_flat_events_keep_shot_outcome():
+    import pandas as pd
+
+    from skm.data.features import flatten_events
+
+    raw = pd.DataFrame(
+        {
+            "id": ["s1"],
+            "type": ["Shot"],
+            "player": ["X"],
+            "player_id": [1],
+            "team": ["A"],
+            "location": [[110.0, 40.0]],
+            "pass_end_location": [None],
+            "shot_outcome": ["Goal"],
+            "shot_statsbomb_xg": [0.3],
+            "minute": [10],
+            "second": [5],
+        }
+    )
+    row = pd.Series({"match_id": 1, "home_team": "A", "away_team": "B"})
+    assert flatten_events(raw, row).loc[0, "outcome"] == "Goal"

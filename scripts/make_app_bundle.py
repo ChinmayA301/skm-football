@@ -57,6 +57,12 @@ COPY_AS_IS = [
     "events.parquet",
 ]
 
+# Pipeline-only columns the dashboard never reads. event_id alone is ~30 MB
+# of high-entropy UUIDs; v5's exact linking runs at build time, not in the app.
+DROP_COLS = {
+    "events.parquet": ["event_id", "pass_assisted_shot_id", "shot_key_pass_id", "faced_shot_xg"],
+}
+
 
 def _downcast(df: pd.DataFrame) -> pd.DataFrame:
     for col in df.columns:
@@ -84,7 +90,8 @@ def main() -> int:
     for name in COPY_AS_IS:
         src = DATA_PROCESSED / name
         if src.exists():
-            _downcast(pd.read_parquet(src)).to_parquet(APP_DATA / name, index=False)
+            df = pd.read_parquet(src).drop(columns=DROP_COLS.get(name, []), errors="ignore")
+            _downcast(df).to_parquet(APP_DATA / name, index=False)
 
     total = sum(f.stat().st_size for f in APP_DATA.glob("*.parquet")) / 1e6
     for f in sorted(APP_DATA.glob("*.parquet")):

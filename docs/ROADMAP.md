@@ -29,7 +29,7 @@ pressure context on top of it**.
 | **Moments / v2 credits** | value pipeline | Segment matches; roll value up per moment; share across involved players |
 | **v3 — Position-normalized** | value pipeline | Players compared to positional peers, not the whole league |
 | **360 geometry** | value pipeline | Real defender positions (StatsBomb 360) refit the difficulty model |
-| **v4 — Competence (BASE)** | **headline** | Each action scored vs positional-peer expectation for that type. Decoupled from goals+assists (ρ≈−0.01); surfaces Van Dijk, Rüdiger, Kanté with zero output |
+| **v4 — Competence (BASE)** | **headline** | Each action scored vs positional-peer expectation for that type. Largely decoupled from goals+assists (ρ≈+0.09); surfaces Kanté (15th) and other ball-winners with zero output |
 | **v5 — Contextual layers** | **on v4** | Context-weighted decisive actions (goals/assists/saves/line-breaks/tackles — low-xG & comeback/late/result-swinging weighted up) + a press-breaking component |
 
 Full validation numbers: [RESULTS.md](RESULTS.md).
@@ -50,7 +50,7 @@ Built on event data (`skm.models.contextual`, `skm-build-v5`):
   QF → SF → **Final**; the WC final scores ~1.66× a group game). Fixes the
   stub `opponent_quality` (was constant 1.0).
 
-Result on the 216-match sample: ρ(v5, goals) ≈ **−0.07** (decisive actions
+Result on the 216-match sample: ρ(v5, goals) ≈ **+0.03** (decisive actions
 rewarded heavily but *within context*, not by raw output); top-40 spans
 every position with centre-backs leading.
 
@@ -66,8 +66,8 @@ passes, dribbles, and one shot), and **0 of 231 keeper saves** received the
 xG of the shot faced, so save difficulty silently defaulted. Events now keep
 `event_id`, `pass_assisted_shot_id`, `shot_key_pass_id` and `faced_shot_xg`,
 and v5 joins on SPADL `original_event_id`: 85/85 assists and 231/231 saves
-link exactly. The published v5 numbers predate this fix; rebuild
-(`skm-build-events` → … → `skm-build-v5`) to refresh them.
+link exactly. Rebuilt 2026-12-12; on its own the fix barely moves v5 (rank ρ 0.999, same
+top 40).
 
 ## v6 — from player valuation to football intelligence (proposed)
 
