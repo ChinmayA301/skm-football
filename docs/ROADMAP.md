@@ -55,9 +55,61 @@ rewarded heavily but *within context*, not by raw output); top-40 spans
 every position with centre-backs leading.
 
 **Honestly approximate (hand-set or proxied, disclosed):** the blend weights
-are hand-set, not fitted; xG/assist are joined by (match, player, minute)
-because the flattened events dropped the event id; "led to the win" is a
-proxy (acted while not ahead, late, team won), not true causal attribution.
+are hand-set, not fitted; "led to the win" is a proxy (acted while not
+ahead, late, team won), not true causal attribution.
+
+**Fixed: decisive-action linking.** xG and assist flags used to be joined on
+(match, player, whole minute) because the flattened events dropped the
+StatsBomb event id. On the 34 Bundesliga 23/24 matches that produced
+**199 assist flags for 85 real assists** (114 on the wrong action: same-minute
+passes, dribbles, and one shot), and **0 of 231 keeper saves** received the
+xG of the shot faced, so save difficulty silently defaulted. Events now keep
+`event_id`, `pass_assisted_shot_id`, `shot_key_pass_id` and `faced_shot_xg`,
+and v5 joins on SPADL `original_event_id`: 85/85 assists and 231/231 saves
+link exactly. The published v5 numbers predate this fix; rebuild
+(`skm-build-events` → … → `skm-build-v5`) to refresh them.
+
+## v6 — from player valuation to football intelligence (proposed)
+
+The aim is a football ontology: explicit entities (competition → match →
+match state → team → formation → role ← player; moment → action / off-ball /
+pressure / spatial configuration → effect → consequence → valuation →
+calibration) so SKM can say *why* an action mattered, not only how much.
+
+| Layer | What SKM should understand | Maturity in this repo |
+|---|---|---|
+| Event | Pass, tackle, interception, shot | Implemented |
+| Identity / relations | `PASS → ASSISTED → SHOT`, `SAVE → FACED → SHOT`, `ACTION → BELONGS_TO → MOMENT` | **Started** — event ids + assist/key-pass/faced-shot links (above); moment membership exists in `moments.py` |
+| Spatial | Positioning, lanes, space | Partial — 360 defender geometry at event time only |
+| Temporal | Timing, sequence, transitions | Partial — moments, sequence weights |
+| Tactical | Formation, role, team shape | Partial — position groups, role clusters; no formation/shape |
+| Situational | Scoreline, importance, pressure | Partial — game state, opponent strength × stage, pressure |
+| Relational | Teammates, opponents, partnerships | Early |
+| Historical | Form, comparable situations | Partial — season-level competence only |
+| Behavioural | Decision tendencies, risk appetite | Proposed |
+| Physical | Fatigue, workload | Proposed — not derivable from event data; stays "unknown" rather than inferred |
+| Counterfactual | Available alternatives and their value | Proposed — needs tracking or 360 for option sets |
+| Learning | Updating from expert feedback | Scaffolded — `preference.py` Bradley-Terry, no real labels yet |
+
+**Phases:**
+
+1. **Event identity and relationships** (started). Keep ids end-to-end and
+   materialise edges as a table (`src, relation, dst`) rather than a graph
+   database. Next edges: `ACTION → PRECEDES → ACTION`, `PLAYER → OCCUPIES →
+   ROLE` per match, `MOMENT → OCCURS_DURING → MATCH_STATE`.
+2. **Pre-action context** — a per-action snapshot (minute, score, role,
+   importance, nearby defenders from 360, historical competence). Fields
+   that can't be observed (fatigue, instructions) are stored as missing,
+   never imputed.
+3. **Decision quality** — split each action into decision, execution,
+   difficulty and realised impact. Execution reuses SKM-AQ from
+   [ELITE_ATTACKER_STUDY.md](ELITE_ATTACKER_STUDY.md); decision needs the
+   value of alternatives, which event data can only approximate (option sets
+   from 360 freeze frames; tracking for anything stronger).
+4. **Learning from evidence** — extend the existing "Label moments" tab to
+   paired-moment questions (better decision? harder execution? more value?
+   which context mattered? what's missing?) and calibrate on held-out
+   matches with the Bradley-Terry model.
 
 ## The end goal — a live-video organic pipeline (future, honestly scoped)
 

@@ -113,6 +113,50 @@ def _first_end_location(row: pd.Series) -> tuple[float | None, float | None]:
     return None, None
 
 
+def _sub_field(df: pd.DataFrame, flat_col: str, nested_col: str, key: str) -> pd.Series:
+    """Read a StatsBomb sub-field from either the statsbombpy flat column
+    (e.g. ``pass_assisted_shot_id``) or the nested dict (``pass.assisted_shot_id``)."""
+    if flat_col in df.columns:
+        return df[flat_col]
+    if nested_col in df.columns:
+        return df[nested_col].map(lambda d: d.get(key) if isinstance(d, dict) else None)
+    return pd.Series(None, index=df.index, dtype=object)
+
+
+def add_event_links(df: pd.DataFrame) -> pd.DataFrame:
+    """Preserve StatsBomb event identity and explicit event→event links.
+
+    Downstream joins (xG onto shots, assist flags onto passes, faced-shot xG
+    onto keeper saves) key on these ids instead of (match, player, minute),
+    which is ambiguous whenever a player acts more than once in a minute.
+
+    Adds:
+      event_id               StatsBomb event UUID (= SPADL original_event_id)
+      pass_assisted_shot_id  pass → the shot it set up (key passes + assists)
+      shot_key_pass_id       shot → the pass that set it up
+      faced_shot_xg          on goalkeeper events: xG of the related shot faced
+    """
+    out = df
+    out["event_id"] = out["id"].astype(str) if "id" in out.columns else None
+    out["pass_assisted_shot_id"] = _sub_field(out, "pass_assisted_shot_id", "pass", "assisted_shot_id")
+    out["shot_key_pass_id"] = _sub_field(out, "shot_key_pass_id", "shot", "key_pass_id")
+
+    out["faced_shot_xg"] = np.nan
+    if "related_events" in out.columns and "shot_xg" in out.columns:
+        is_shot = out["event_type"] == "Shot"
+        xg_by_id = dict(zip(out.loc[is_shot, "event_id"], out.loc[is_shot, "shot_xg"]))
+        is_gk = out["event_type"] == "Goal Keeper"
+
+        def _faced(rel):
+            if not isinstance(rel, (list, tuple, np.ndarray)):
+                return np.nan
+            vals = [xg_by_id[r] for r in rel if r in xg_by_id]
+            return float(np.nanmax(vals)) if vals else np.nan
+
+        out.loc[is_gk, "faced_shot_xg"] = out.loc[is_gk, "related_events"].map(_faced)
+    return out
+
+
 def _is_flat_statsbombpy(events: pd.DataFrame) -> bool:
     if events.empty:
         return "pass_end_location" in events.columns
@@ -182,7 +226,7 @@ def _flatten_flat_events(events: pd.DataFrame, match_row: pd.Series) -> pd.DataF
     df["minute"] = df["minute"].astype(int)
     df["second"] = df.get("second", 0).fillna(0).astype(int)
 
-    return df
+    return add_event_links(df)
 
 
 def _flatten_nested_events(events: pd.DataFrame, match_row: pd.Series) -> pd.DataFrame:
@@ -226,8 +270,10 @@ def _flatten_nested_events(events: pd.DataFrame, match_row: pd.Series) -> pd.Dat
     df["outcome"] = None
     df["body_part"] = None
     df["pass_type"] = None
+    df["shot_xg"] = pd.to_numeric(_sub_field(df, "shot_statsbomb_xg", "shot", "statsbomb_xg"), errors="coerce")
+    df["pass_goal_assist"] = _sub_field(df, "pass_goal_assist", "pass", "goal_assist").fillna(False).astype(bool)
 
-    return df
+    return add_event_links(df)
 
 
 def add_derived_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -284,6 +330,10 @@ def select_output_columns(df: pd.DataFrame) -> pd.DataFrame:
         "pass_type",
         "shot_xg",
         "pass_goal_assist",
+        "event_id",
+        "pass_assisted_shot_id",
+        "shot_key_pass_id",
+        "faced_shot_xg",
         "zone",
         "progressive",
         "scoreline_state",

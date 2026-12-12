@@ -96,6 +96,66 @@ def _game_state_mult(minute: float, score_diff_before: int, team_won: bool) -> f
     return float(np.clip(m, 0.6, 2.2))
 
 
+PASS_LIKE_TYPES = {
+    "pass", "cross", "throw_in", "freekick_crossed", "freekick_short",
+    "corner_crossed", "corner_short", "goalkick",
+}
+
+
+def _link_event_context(named: pd.DataFrame, events: pd.DataFrame):
+    """Attach shot xG, keeper faced-shot xG and assist flags to SPADL actions.
+
+    Exact path (preferred): SPADL ``original_event_id`` == StatsBomb
+    ``event_id``. Shots take their own xG, keeper saves take the xG of the
+    shot they faced (``faced_shot_xg``), and an assist is the specific pass
+    StatsBomb flagged ``pass_goal_assist``.
+
+    Fallback (events built before ids were preserved): (match, player,
+    whole-minute). Ambiguous when a player acts twice in a minute, and keeper
+    saves get no xG; logged as a warning. Re-run ``skm-build-events`` to
+    switch to the exact path.
+
+    Returns (xg, is_assist, link_method) aligned to ``named``.
+    """
+    pass_like = named["type_name"].isin(PASS_LIKE_TYPES)
+    has_ids = (
+        "original_event_id" in named.columns
+        and "event_id" in events.columns
+        and events["event_id"].notna().any()
+    )
+    if has_ids:
+        ev = events.dropna(subset=["event_id"]).drop_duplicates("event_id").set_index("event_id")
+        oid = named["original_event_id"].astype(str)
+        shot_xg = ev.loc[ev["event_type"] == "Shot", "shot_xg"]
+        xg = oid.map(shot_xg)
+        if "faced_shot_xg" in ev.columns:
+            is_save = named["type_name"] == "keeper_save"
+            xg = xg.where(~is_save, oid.map(ev["faced_shot_xg"]))
+        assist_ids = set(ev.index[ev["pass_goal_assist"].fillna(False).astype(bool)])
+        is_assist = pass_like & oid.isin(assist_ids)
+        return xg.astype(float), is_assist, pd.Series("event_id", index=named.index)
+
+    logger.warning(
+        "events.parquet has no event_id: falling back to (match, player, minute) "
+        "joins for xG/assists. Re-run skm-build-events for exact linking."
+    )
+    ev = events.copy()
+    ev["mm"] = ev["minute"].astype(int)
+    shots_ev = ev[ev["event_type"] == "Shot"].dropna(subset=["player_id"])
+    xg_key = (
+        shots_ev.groupby(["match_id", "player_id", "mm"])["shot_xg"].max()
+        if "shot_xg" in ev.columns
+        else pd.Series(dtype=float)
+    )
+    assist_ev = ev[ev.get("pass_goal_assist", pd.Series(False, index=ev.index)).fillna(False).astype(bool)]
+    assist_keys = set(zip(assist_ev["match_id"], assist_ev["player_id"], assist_ev["mm"]))
+    keys = list(zip(named["game_id"], named["player_id"], named["minute"].astype(int)))
+    xg = pd.Series([xg_key.get(k, np.nan) for k in keys], index=named.index, dtype=float)
+    # only pass-like actions can be assists (a same-minute shot is not)
+    is_assist = pass_like & pd.Series([k in assist_keys for k in keys], index=named.index)
+    return xg, is_assist, pd.Series("minute", index=named.index)
+
+
 def build_decisive_actions(
     actions: pd.DataFrame,
     events: pd.DataFrame,
@@ -117,25 +177,7 @@ def build_decisive_actions(
     named = spadl.add_names(actions).copy()
     named["minute"] = (named["period_id"] - 1) * 45 + named["time_seconds"] / 60.0
 
-    # xG + assist flag from events. The flattened events.parquet has no event
-    # id, so join on (match, player, whole-minute) — approximate but adequate
-    # for sparse shots/assists. (A future version keying on event id or the
-    # organic pipeline removes the approximation.)
-    ev = events.copy()
-    ev["mm"] = ev["minute"].astype(int)
-    shots_ev = ev[ev["event_type"] == "Shot"].dropna(subset=["player_id"])
-    xg_key = (
-        shots_ev.groupby(["match_id", "player_id", "mm"])["shot_xg"].max()
-        if "shot_xg" in ev.columns
-        else pd.Series(dtype=float)
-    )
-    assist_ev = ev[ev.get("pass_goal_assist", pd.Series(False, index=ev.index)).fillna(False).astype(bool)]
-    assist_keys = set(zip(assist_ev["match_id"], assist_ev["player_id"], assist_ev["minute"].astype(int)))
-
-    named["mm"] = named["minute"].astype(int)
-    keys = list(zip(named["game_id"], named["player_id"], named["mm"]))
-    named["xg"] = [xg_key.get(k, np.nan) for k in keys]
-    named["is_assist"] = [k in assist_keys for k in keys]
+    named["xg"], named["is_assist"], named["link_method"] = _link_event_context(named, events)
 
     home = infer_home_teams(actions)
     sign = named.apply(lambda r: 1.0 if home.get(int(r["game_id"])) == int(r["team_id"]) else -1.0, axis=1)
@@ -184,6 +226,7 @@ def build_decisive_actions(
                 "game_id": int(r["game_id"]),
                 "kind": kind,
                 "xg": r.get("xg", np.nan),
+                "link_method": r.get("link_method"),
                 "minute": r["minute"],
                 "score_diff_before": int(r.get("score_diff_before", 0) or 0),
                 "difficulty_mult": diff,
