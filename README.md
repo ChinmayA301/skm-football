@@ -164,7 +164,6 @@ Reports write to `data/reports/` (not committed; regenerate after building score
 | 216-match sample mixes club and tournament contexts | Not full seasons; FotMob benchmark coverage is Bundesliga-only |
 | Off-ball involvement not credited | StatsBomb 360 samples positions at event time only, not continuously |
 | Position/weight priors are hand-set, not fitted | Disclosed and clipped to modest ranges (see [docs/RESULTS.md](docs/RESULTS.md)) |
-| No knockout-stage weighting yet | Deferred to Phase 7 |
 
 ---
 

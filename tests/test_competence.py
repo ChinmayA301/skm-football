@@ -144,3 +144,19 @@ def test_player_level_shrinkage_favours_larger_samples():
     off = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=0)
     o = off.set_index("player_id")
     assert (o["competence"] == o["competence_raw"]).all()
+
+
+def test_rank_based_option_ignores_outlier_magnitude():
+    """Rank-based scoring: one huge action can't outweigh consistent quality."""
+    tackle = _type_id("tackle")
+    rows = []
+    for p in range(2, 12):
+        rows += [{"player_id": p, "position_group": "DM", "type_id": tackle, "skm": 0.01 * p}] * 4
+    # player 1: one enormous action, rest below peers; player 7: steadily above
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 5.0}]
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 0.0}] * 29
+    rows += [{"player_id": 7, "position_group": "DM", "type_id": tackle, "skm": 0.2}] * 30
+    raw = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=0).set_index("player_id")
+    rk = competence_scores(_actions(rows), min_actions=20, player_shrinkage_k=0, rank_based=True).set_index("player_id")
+    assert rk.loc[7, "competence"] > rk.loc[1, "competence"]
+    assert rk.loc[1, "competence"] < raw.loc[1, "competence"]

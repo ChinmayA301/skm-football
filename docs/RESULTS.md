@@ -170,9 +170,9 @@ a routine pass carrying nearly identical raw ΔP.
   comparisons, which only a human annotator can produce.
 - **Off-ball involvement** (pressing, decoy runs) isn't credited yet;
   StatsBomb 360 only samples positions at event time, not continuously.
-- **The open sample mixes club and tournament contexts** — no knockout-stage
-  weighting yet, and Tier 3 external benchmark coverage (FotMob ratings) is
-  limited to the Bundesliga slice.
+- **The open sample mixes club and tournament contexts.** v5 weights
+  knockout stages and opponent strength, but Tier 3 external benchmark
+  coverage (FotMob ratings) is limited to the Bundesliga slice.
 
 See [SKM_MARKET_POSITIONING.md](SKM_MARKET_POSITIONING.md) for what SKM
 does and doesn't claim, and [CASE_STUDIES.md](CASE_STUDIES.md) for

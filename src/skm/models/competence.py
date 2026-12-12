@@ -72,6 +72,7 @@ def competence_scores(
     shrinkage_k: int = SHRINKAGE_K,
     include_substitutes: bool = True,
     player_shrinkage_k: float = PLAYER_SHRINKAGE_K,
+    rank_based: bool = False,
 ) -> pd.DataFrame:
     """
     Per-player position-relative competence.
@@ -96,6 +97,16 @@ def competence_scores(
         df["position_group"] = df["position_group"].fillna(df["player_id"].map(primary))
     df = df[df["player_id"].notna() & df["position_group"].notna()].copy()
     df["val"] = df[value_col].fillna(0.0)
+    if rank_based:
+        # Score each action by its percentile among peer actions (same position,
+        # same type) before z-scoring. Per-action values are heavy-tailed, so a
+        # few extreme actions dominated a player's mean; ranks keep the ordering
+        # and drop the tail noise. Split-half reliability (score half a player's
+        # games, correlate with the other half): 0.27 raw -> 0.44 rank-based,
+        # higher on 4/4 random splits. Off by default: it also redefines the
+        # metric (top 40: 15 CB / 6 attackers vs 6 / 15; rho(VAEP) 0.40 -> 0.12,
+        # rho(progressive) 0.25 -> 0.45, rho(G+A) 0.03 -> -0.15).
+        df["val"] = df.groupby(["position_group", "type_name"])["val"].rank(pct=True)
 
     # Baseline per (position, action_type): mean & std over ALL players.
     grp = df.groupby(["position_group", "type_name"])["val"]
@@ -153,6 +164,8 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--min-actions", type=int, default=400)
     parser.add_argument("--player-shrinkage-k", type=float, default=PLAYER_SHRINKAGE_K,
                         help="Shrink competence by n/(n+K) over a player's actions (0 = off)")
+    parser.add_argument("--rank-based", action="store_true",
+                        help="Score actions by within-peer percentile (more reliable; reweights toward consistency)")
     parser.add_argument("--starters-only", action="store_true",
                         help="Drop actions from substitute appearances (no lineup position)")
     args = parser.parse_args(argv)
@@ -164,6 +177,7 @@ def main(argv: Optional[list] = None) -> int:
         min_actions=args.min_actions,
         include_substitutes=not args.starters_only,
         player_shrinkage_k=args.player_shrinkage_k,
+        rank_based=args.rank_based,
     )
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     board.to_parquet(args.output, index=False)
