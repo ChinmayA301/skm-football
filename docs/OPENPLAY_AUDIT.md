@@ -12,8 +12,11 @@ does, so this audit asks two questions:
 **Verdict:** OpenPlay is usable for research inside this repo, but not for
 publishing player-level results. Event counts and scores agree with StatsBomb.
 Attacking value agrees well at team level and moderately at player level.
-Defensive value does not agree. Player claims built on OpenPlay need to be
-replicated on StatsBomb wherever the two overlap.
+That is as well as StatsBomb VAEP agrees with *itself* when retrained on a
+different set of games, so the provider is not the limiting factor; VAEP
+model variance is. Defensive VAEP agrees neither across providers nor within
+one. Player claims built on OpenPlay need to be replicated on StatsBomb
+wherever the two overlap.
 
 ## 1. Provenance and licence
 
@@ -101,19 +104,32 @@ last action time) plus a majority vote across games. Median vote purity is
 
 ### Reading the table
 
-* **Model variance is part of the gap.** Retraining StatsBomb VAEP on only the
-  same 115 tournament games lowers agreement with OpenPlay (player ρ 0.62 →
-  0.50). A VAEP model trained on about 100 games is noisy in its own right, so
-  some of the disagreement is model noise rather than provider difference. A
-  within-provider baseline (StatsBomb vs StatsBomb, different training sets)
-  is in progress; see `scratchpad/sb_ceiling.py` in the session notes.
+* **Model variance, not provider, sets the ceiling.** Baseline: StatsBomb
+  VAEP trained on the 115 tournament games against the pipeline's StatsBomb
+  VAEP (216 games), scored on identical StatsBomb actions:
+
+  | StatsBomb vs StatsBomb | |
+  |---|---|
+  | Action-level ΔP (Spearman) | 0.83 |
+  | Team-game VAEP / offensive / defensive (Pearson) | 0.82 / 0.92 / **0.09** |
+  | Player tournament VAEP, 531 players (Spearman) | 0.63 |
+  | Player VAEP per 100 actions (Spearman) | 0.59 |
+
+  OpenPlay vs the pipeline's StatsBomb model (0.62 / 0.57) is as close as
+  StatsBomb is to itself. Retraining StatsBomb on the smaller game set drops
+  agreement with OpenPlay to 0.50, which is consistent with noise from the
+  smaller training set. Practical consequences:
+  * train VAEP on many more games (OpenPlay's league seasons make that
+    possible), or average over several fits
+  * don't rank individuals on tournament-length VAEP
 
 * **Attacking value transfers.** Team offensive VAEP agrees at about 0.89,
   and the fixes brought the overall VAEP level into line (288 vs 294).
-* **Defensive value does not transfer** (r ≈ 0.2–0.3), even at team level.
-  StatsBomb records pressures, blocks and duels that OpenPlay either lacks or
-  encodes differently. SKM-v5 credits defensive actions, so a defensive
-  conclusion drawn from OpenPlay is not trustworthy.
+* **Defensive value does not transfer** (r ≈ 0.1–0.3), even at team level,
+  and it is just as unstable between two StatsBomb fits (r 0.09). VAEP's
+  defensive component isn't a reliable signal at this sample size, whatever
+  the provider. SKM-v5 credits defensive actions, so a defensive conclusion
+  drawn from VAEP-defensive alone is not trustworthy.
 * **Player rankings agree moderately** (ρ ≈ 0.6), and the gaps are
   systematic:
   * Full-backs and carriers rank lower on OpenPlay (Molina, Raum, N. Williams).
