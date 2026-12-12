@@ -100,3 +100,26 @@ def test_shrinkage_dampens_small_samples():
     c = board.set_index("player_id")["competence"]
     # same per-action quality, but B's larger sample earns more credit
     assert c.loc[2] > c.loc[1]
+
+
+def test_substitute_appearances_count_toward_competence():
+    """Actions with no lineup position (sub appearances) take the player's
+    modal position and count; a player who never started stays out."""
+    tackle = _type_id("tackle")
+    rows = []
+    for p in range(2, 12):
+        for _ in range(4):
+            rows.append({"player_id": p, "position_group": "DM", "type_id": tackle, "skm": 0.01})
+    # player 1: 15 actions as a starting DM + 10 as a substitute (no position)
+    rows += [{"player_id": 1, "position_group": "DM", "type_id": tackle, "skm": 0.05}] * 15
+    rows += [{"player_id": 1, "position_group": None, "type_id": tackle, "skm": 0.05}] * 10
+    # player 50: only ever a substitute, never observed in a position
+    rows += [{"player_id": 50, "position_group": None, "type_id": tackle, "skm": 0.05}] * 30
+
+    board = competence_scores(_actions(rows), min_actions=20).set_index("player_id")
+    assert board.loc[1, "n_actions"] == 25  # 15 starts + 10 sub actions
+    assert board.loc[1, "pos"] == "DM"
+    assert 50 not in board.index
+
+    starters = competence_scores(_actions(rows), min_actions=20, include_substitutes=False)
+    assert 1 not in set(starters["player_id"])  # 15 < 20 without sub actions

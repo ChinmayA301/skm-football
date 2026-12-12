@@ -62,15 +62,29 @@ def competence_scores(
     value_col: str = "skm",
     min_actions: int = 400,
     shrinkage_k: int = SHRINKAGE_K,
+    include_substitutes: bool = True,
 ) -> pd.DataFrame:
     """
     Per-player position-relative competence.
 
     Returns one row per player: competence (shrunk mean action z-score),
     n_actions, pos, and the raw per-action z sum for reference.
+
+    Lineups give a position only for starters, so actions from substitute
+    appearances arrive with no ``position_group``. With
+    ``include_substitutes`` (default) they take the player's modal position
+    across their own actions (the rule v3 uses) and count toward both the
+    score and the ``min_actions`` threshold. Starts are still judged against
+    the position actually started in. Players who never started have no
+    observed position and stay excluded.
     """
+    from skm.models.phase6 import primary_positions
+
     df = actions.copy()
     df["type_name"] = _action_type_names(actions).to_numpy()
+    primary = primary_positions(df)
+    if include_substitutes:
+        df["position_group"] = df["position_group"].fillna(df["player_id"].map(primary))
     df = df[df["player_id"].notna() & df["position_group"].notna()].copy()
     df["val"] = df[value_col].fillna(0.0)
 
@@ -108,7 +122,7 @@ def competence_scores(
             {
                 "competence": float(np.average(g["z_shrunk"], weights=w)),
                 "n_actions": int(w.sum()),
-                "pos": g["pos"].iloc[0],
+                "pos": primary.get(g.name, g["pos"].iloc[0]),
             }
         )
 
@@ -124,10 +138,17 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--output", default=str(PLAYER_COMPETENCE_PARQUET))
     parser.add_argument("--value-col", default="skm")
     parser.add_argument("--min-actions", type=int, default=400)
+    parser.add_argument("--starters-only", action="store_true",
+                        help="Drop actions from substitute appearances (no lineup position)")
     args = parser.parse_args(argv)
 
     actions = pd.read_parquet(args.actions_input)
-    board = competence_scores(actions, value_col=args.value_col, min_actions=args.min_actions)
+    board = competence_scores(
+        actions,
+        value_col=args.value_col,
+        min_actions=args.min_actions,
+        include_substitutes=not args.starters_only,
+    )
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     board.to_parquet(args.output, index=False)
     logger.info("Wrote competence for %s players → %s", len(board), args.output)

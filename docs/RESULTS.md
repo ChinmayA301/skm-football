@@ -12,7 +12,10 @@ La Liga 20/21 — 487,496 scored actions, 233 players with ≥400 actions).
 > only**; (3) v5 now links assists and faced-shot xG by event id. On its own,
 > (3) barely moves v5 (rank ρ 0.999 vs the old minute join, same top 40).
 > VAEP retraining under current library versions also shifts ΔP (rank ρ 0.89
-> vs the previous run on identical actions).
+> vs the previous run on identical actions). Competence now also counts
+> actions from substitute appearances (lineups give a position only to
+> starters; subs take the player's modal position, as in v3), restoring the
+> full 233-player pool.
 
 ## The headline: SKM measures position competence, not attacking intent
 
@@ -23,8 +26,8 @@ and **v5 layers decisive-action + match context on top of it**.
 
 | Layer | Role | Headline result |
 |---|---|---|
-| **v4 — Competence** | **BASE** | Each action scored vs positional-peer expectation for that type. **ρ(competence, goals+assists) = +0.09** — largely decoupled from output. Kanté ranks 15th with *zero* goals or assists; top-40 holds 7 centre-backs vs VAEP's 5 and G+A's 0. |
-| **v5 — Contextual** | on v4 | Context-weighted decisive actions (low-xG & comeback/late/knockout weighted up) + press-breaking + match importance (opponent strength × competition stage). ρ(v5, goals) = +0.03 — decisive rewarded *within context*, not by tally. |
+| **v4 — Competence** | **BASE** | Each action scored vs positional-peer expectation for that type. **ρ(competence, goals+assists) = +0.03** — decoupled from output. Kanté ranks 17th with *zero* goals or assists; top-40 holds 7 centre-backs vs VAEP's 5 and G+A's 0. |
+| **v5 — Contextual** | on v4 | Context-weighted decisive actions (low-xG & comeback/late/knockout weighted up) + press-breaking + match importance (opponent strength × competition stage). ρ(v5, goals) = −0.02 — decisive rewarded *within context*, not by tally. |
 
 See "Position competence vs traditional metrics" below for the full comparison.
 
@@ -68,26 +71,26 @@ outcome metrics miss:
 
 | Competence vs… | Spearman ρ |
 |---|---|
-| Goals + Assists /90 | **+0.09** |
-| Assists /90 | +0.04 |
-| xG /90 | +0.17 |
-| Progressive actions /90 | +0.24 |
-| VAEP ΔP /90 | +0.40 |
-| SKM v1 /90 | +0.39 |
+| Goals + Assists /90 | **+0.03** |
+| Assists /90 | +0.00 |
+| xG /90 | +0.12 |
+| Progressive actions /90 | +0.26 |
+| VAEP ΔP /90 | +0.39 |
+| SKM v1 /90 | +0.38 |
 
 **Who each metric's top-40 rewards** (position mix — regenerate with
 `python scripts/make_position_balance_chart.py`):
 
 | Metric | Attackers (W+ST) | Defenders (CB+FB) | Midfield (DM+CM+AM) | GK | of which CB |
 |---|---|---|---|---|---|
-| Goals+assists /90 | 26 | 7 | 7 | 0 | 0 |
-| VAEP ΔP /90 | 16 | 12 | 9 | 3 | 5 |
-| **Competence (v4)** | **18** | **14** | **8** | 0 | **7** |
+| Goals+assists /90 | 29 | 5 | 6 | 0 | 0 |
+| VAEP ΔP /90 | 15 | 12 | 10 | 3 | 5 |
+| **Competence (v4)** | **15** | **16** | **9** | 0 | **7** |
 
 The sharpest single number is the last column: ranking by output puts **no**
 centre-back in the top 40, VAEP five, competence **seven**. The gap to VAEP
-is narrower than earlier (stale) data showed, and competence's top 40 holds
-slightly *more* attackers than VAEP's.
+is narrower than earlier (stale) data showed: both top 40s hold 15
+attackers; competence holds four more defenders and no goalkeepers.
 
 > **Why G+A is ranked per 90 here.** Raw goals+assists cannot rank this sample.
 > 98 of the 233 qualified players have zero G+A and **17 are tied at exactly 2**,
@@ -96,14 +99,16 @@ slightly *more* attackers than VAEP's.
 > continuous, ties-free, and the like-for-like comparison against VAEP /90.
 
 The "uncovered" players — high competence, **zero** goals+assists — include
-Kanté (15th of 212), Reijnders (16th), Kovačić (26th), Orban (31st), Süle
-(37th), Yoshida (42nd) and Højbjerg (43rd), tied last by output. Van Dijk
-(54th) and Rüdiger (64th) sit mid-table rather than near the top. On the same PL 2015/16 that buried Kanté in v3,
+Kanté (17th of 233), Reijnders (19th), Kovačić (28th), Orban (36th) and Süle
+(40th), tied last by output. Van Dijk (67th) and Rüdiger (73rd) sit
+mid-table rather than near the top. The list also exposes a small-sample
+weakness: Doku ranks **1st** on 479 actions, mostly World Cup substitute
+appearances, with zero G+A — elite take-ons versus winger peers, on a thin base. On the same PL 2015/16 that buried Kanté in v3,
 competence lifts him to **#24**.
 
 **Honest caveats:** the very top-10 is still winger-heavy (elite dribblers
 score high vs winger peers — but with ρ(goals)≈0 it's competence, not intent);
-competence still correlates 0.40 with VAEP (a role-relative lens *on*
+competence still correlates 0.39 with VAEP (a role-relative lens *on*
 possession value); goalkeepers rank via distribution. It is not claimed to
 beat VAEP/xT on any task — it answers a different question (role competence).
 

@@ -20,8 +20,8 @@ The headline metric is **competence (v4)**: every action scored against what
 a *positional peer* does with that action type, so it measures
 **position-specific competence, not attacking intent**. On 216 open-data
 matches it is largely decoupled from output — ρ(competence, goals+assists) =
-**+0.09** — and surfaces ball-winners and defenders outcome metrics miss
-(Kanté ranks 15th of 212 with *zero* goals or assists). **v5** layers
+**+0.03** — and surfaces ball-winners and defenders outcome metrics miss
+(Kanté ranks 17th of 233 with *zero* goals or assists). **v5** layers
 context-weighted decisive actions (a low-xG comeback winner ≫ a high-xG
 tap-in), press-breaking, and match importance (opponent strength ×
 competition stage) on top.
@@ -38,7 +38,7 @@ AdjSKM_i = SKM_i × position_w × role_w × game_state_w × sequence_w
 
 **Sample:** StatsBomb open data, 216 matches across 5 competitions
 (Bundesliga 2023/24 · World Cup 2022 · Euro 2024 · Ligue 1 2022/23 ·
-La Liga 2020/21) · 487,496 scored actions · 233 players with ≥400 actions (212 with ≥400 actions in a starting position, the competence pool).
+La Liga 2020/21) · 487,496 scored actions · 233 players with ≥400 actions.
 
 **What's validated:** two pre-registered targets — SKM shouldn't be a VAEP
 clone (ρ < 0.99) and shouldn't punish progressive midfield work (ρ > 0) —
