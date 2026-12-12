@@ -11,7 +11,7 @@ requires-python = ">=3.9"
 dependencies = [
     "pandas>=2.0.0,<2.3",
     "numpy>=1.26.0,<2.0.0",
-    "pyarrow>=14.0.0",
+    "pyarrow>=14.0.0,<21",  # pyarrow 21+ requires numpy>=2; socceraction pins numpy<2
     "statsbombpy>=1.14.0",
     "tqdm>=4.66.0",
     "python-dotenv>=1.0.0",
