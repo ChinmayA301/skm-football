@@ -63,3 +63,49 @@ def test_pressure_value_rewards_success_under_pressure():
     assert pv.iloc[0] > 0.5  # under real pressure, succeeded
     assert pv.iloc[1] == pytest.approx(0.0)  # in space
     assert pv.iloc[2] == pytest.approx(0.0)  # failed
+
+
+def _linking_fixture():
+    # One player, same minute: an assist pass at 50:20, another pass at 50:42,
+    # and a keeper save facing a 0.4 xG shot (the Hofmann case, minimised).
+    named = pd.DataFrame(
+        {
+            "game_id": [1, 1, 1],
+            "player_id": [7, 7, 99],
+            "minute": [50.33, 50.70, 61.0],
+            "type_name": ["pass", "pass", "keeper_save"],
+            "original_event_id": ["a", "b", "gk"],
+        }
+    )
+    events = pd.DataFrame(
+        {
+            "match_id": [1, 1, 1, 1],
+            "player_id": [7, 7, 5, 99],
+            "minute": [50, 50, 61, 61],
+            "event_type": ["Pass", "Pass", "Shot", "Goal Keeper"],
+            "event_id": ["a", "b", "s", "gk"],
+            "pass_goal_assist": [True, False, False, False],
+            "shot_xg": [None, None, 0.4, None],
+            "faced_shot_xg": [None, None, None, 0.4],
+        }
+    )
+    return named, events
+
+
+def test_exact_linking_resolves_same_minute_ambiguity():
+    from skm.models.contextual import _link_event_context
+
+    named, events = _linking_fixture()
+    xg, is_assist, method = _link_event_context(named, events)
+    assert is_assist.tolist() == [True, False, False]
+    assert xg.iloc[2] == pytest.approx(0.4)  # save gets the faced shot's xG
+    assert set(method) == {"event_id"}
+
+
+def test_minute_fallback_is_ambiguous_but_skips_non_passes():
+    from skm.models.contextual import _link_event_context
+
+    named, events = _linking_fixture()
+    xg, is_assist, method = _link_event_context(named.drop(columns=["original_event_id"]), events)
+    assert is_assist.tolist() == [True, True, False]  # documented ambiguity
+    assert set(method) == {"minute"}

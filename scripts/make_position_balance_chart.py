@@ -7,10 +7,10 @@ does that output metrics do not. Regenerate it after any pipeline rebuild:
 
 Writes docs/assets/metric_position_balance.png.
 
-Note on goals+assists: raw G+A totals cannot rank this sample. Only 30 of the
-233 qualified players have more than 2 G+A, and 24 are tied at exactly 2 — so a
-"top 40 by G+A" admits 10 of those 24 arbitrarily, and the position mix you get
-depends on the tie-break rather than on the data. We therefore rank G+A **per
+Note on goals+assists: raw G+A totals cannot rank this sample. Of the 233
+qualified players, 98 have zero G+A and 17 are tied at exactly 2, so a "top 40
+by G+A" breaks large ties arbitrarily, and the position mix you get depends on
+the tie-break rather than on the data. We therefore rank G+A **per
 90**, which is continuous and ties-free, and is also the like-for-like
 comparison against VAEP per 90.
 """
@@ -61,10 +61,14 @@ def load() -> pd.DataFrame:
     assists = ev[ev.pass_goal_assist.fillna(False).astype(bool)].groupby("player_id").size()
     ga = goals.add(assists, fill_value=0)
 
+    if "player" not in comp.columns:
+        names = pd.read_parquet(APP_DATA / "player_names.parquet").rename(columns={"player_name": "player"})
+        comp = comp.merge(names, on="player_id", how="left")
     df = comp[["player_id", "pos", "player", "competence"]].merge(
         lb[["player_id", "delta_p_per90", "minutes_est"]], on="player_id", how="left"
     )
-    df["ga_per90"] = df.player_id.map(ga).fillna(0) / df.minutes_est * 90
+    df["ga_total"] = df.player_id.map(ga).fillna(0)
+    df["ga_per90"] = df.ga_total / df.minutes_est * 90
     return df
 
 
@@ -128,9 +132,9 @@ def main() -> int:
 
     fig.text(
         0.008, 0.012,
-        "StatsBomb open data · 216 matches, 5 competitions · 233 players with "
-        "≥400 actions · G+A ranked per 90 (raw totals tie 24 players at the "
-        "top-40 cutoff)",
+        f"StatsBomb open data · 216 matches, 5 competitions · {len(df)} players with "
+        f"≥400 actions in a starting position · G+A ranked per 90 (raw totals "
+        f"leave {int((df.ga_total == 0).sum())} players tied at zero)",
         fontsize=7.5, color=MUTED,
     )
 

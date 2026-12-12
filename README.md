@@ -4,10 +4,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://skm-football.streamlit.app/)
 
-![Position mix of each metric's top 40: competence puts 9 centre-backs in the top 40, goals+assists puts 1](docs/assets/metric_position_balance.png)
+![Position mix of each metric's top 40: competence puts 7 centre-backs in the top 40, VAEP 5, goals+assists none](docs/assets/metric_position_balance.png)
 
-<sub>Rank by output and one centre-back makes the top 40; by VAEP, three; by competence,
-nine. Full numbers and caveats in [docs/RESULTS.md](docs/RESULTS.md).</sub>
+<sub>Rank by output and no centre-back makes the top 40; by VAEP, five; by competence,
+seven. Full numbers and caveats in [docs/RESULTS.md](docs/RESULTS.md).</sub>
 
 ### ▶ [Try the live dashboard](https://skm-football.streamlit.app/)
 
@@ -19,9 +19,9 @@ decides matches happens before the ball reaches the box.
 The headline metric is **competence (v4)**: every action scored against what
 a *positional peer* does with that action type, so it measures
 **position-specific competence, not attacking intent**. On 216 open-data
-matches it is fully decoupled from output — ρ(competence, goals+assists) =
-**−0.01** — and surfaces the defenders and ball-winners outcome metrics miss
-(Van Dijk, Rüdiger, Kanté rank highly with *zero* goals). **v5** layers
+matches it is largely decoupled from output — ρ(competence, goals+assists) =
+**+0.09** — and surfaces ball-winners and defenders outcome metrics miss
+(Kanté ranks 15th of 212 with *zero* goals or assists). **v5** layers
 context-weighted decisive actions (a low-xG comeback winner ≫ a high-xG
 tap-in), press-breaking, and match importance (opponent strength ×
 competition stage) on top.
@@ -38,7 +38,7 @@ AdjSKM_i = SKM_i × position_w × role_w × game_state_w × sequence_w
 
 **Sample:** StatsBomb open data, 216 matches across 5 competitions
 (Bundesliga 2023/24 · World Cup 2022 · Euro 2024 · Ligue 1 2022/23 ·
-La Liga 2020/21) · 487,561 scored actions · 233 players with ≥400 actions.
+La Liga 2020/21) · 487,496 scored actions · 233 players with ≥400 actions (212 with ≥400 actions in a starting position, the competence pool).
 
 **What's validated:** two pre-registered targets — SKM shouldn't be a VAEP
 clone (ρ < 0.99) and shouldn't punish progressive midfield work (ρ > 0) —
@@ -159,7 +159,7 @@ Reports write to `data/reports/` (not committed; regenerate after building score
 
 | Limit | Why it's there |
 |---|---|
-| ρ(v3, progressive/90) is barely positive (+0.06) | The position-normalization fix works, but the effect is modest — next lever is moment-type weighting, not more tuning |
+| ρ(v3, progressive/90) is barely positive (+0.07) | The position-normalization fix works, but the effect is modest — next lever is moment-type weighting, not more tuning |
 | 216-match sample mixes club and tournament contexts | Not full seasons; FotMob benchmark coverage is Bundesliga-only |
 | Off-ball involvement not credited | StatsBomb 360 samples positions at event time only, not continuously |
 | Position/weight priors are hand-set, not fitted | Disclosed and clipped to modest ranges (see [docs/RESULTS.md](docs/RESULTS.md)) |
@@ -176,6 +176,7 @@ Reports write to `data/reports/` (not committed; regenerate after building score
 | [docs/SKM_MARKET_POSITIONING.md](docs/SKM_MARKET_POSITIONING.md) | What SKM can and cannot claim vs. market stats |
 | [docs/CASE_STUDIES.md](docs/CASE_STUDIES.md) | Example players (validation narratives) |
 | [docs/RELATED_WORK.md](docs/RELATED_WORK.md) | VAEP, xT, and related frameworks |
+| [docs/ELITE_ATTACKER_STUDY.md](docs/ELITE_ATTACKER_STUDY.md) | Pre-registered validation chapter: cross-league attacking quality (designed, not run) |
 | [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) | One real action, fully decomposed |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Streamlit Cloud deployment |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, tests, and contribution guide |
