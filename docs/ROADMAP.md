@@ -83,6 +83,10 @@ moment-preference labels — not automated guesses.
 
 ## Also next
 
+- **Cross-league validation chapter** — [ELITE_ATTACKER_STUDY.md](ELITE_ATTACKER_STUDY.md):
+  pre-registered design for testing whether SKM-style execution-above-expectation
+  ports across leagues better than output metrics. Designed, not executed; a
+  national-team pilot runs on current data, the full study needs a new source.
 - **Expert calibration** (pairwise moment preferences) — scaffolded, needs
   real labels.
 - **Fitted blend weights** for v5 once a validation target (expert labels or
