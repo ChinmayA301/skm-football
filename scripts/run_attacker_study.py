@@ -115,6 +115,12 @@ def h1_difficulty(att: pd.DataFrame) -> Dict[str, float]:
             return d.loc[d.cohort == "A", col].median() - d.loc[d.cohort == "B", col].median()
         ab_draws = cluster_boot(att[att.cohort.isin(["A", "B"])], ab)
         print(line(f"  A − B median, {label}", ab(att), *ci(ab_draws)))
+    if "opp_elo_rated" in att:
+        d = att.assign(opp_elo=att["opp_elo_rated"])
+        def med_r(x):
+            return x.loc[x.pl == "PL", "opp_elo"].median() - x.loc[x.pl == "non-PL", "opp_elo"].median()
+        draws = cluster_boot(d, med_r, strata="pl")
+        print(line("  sensitivity: opponent Elo, rated opponents only", med_r(d), *ci(draws)))
     print("  Falsified if the PL−non-PL CI includes 0 (for opponent strength / D, a harder PL means > 0;"
           " for E[ΔP|X], < 0).")
     return p

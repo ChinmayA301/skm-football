@@ -181,33 +181,54 @@ def match_elo(src: Path = op.OPENPLAY_DIR) -> pd.DataFrame:
                "canonical_home_party_id", "canonical_away_party_id", "kickoff_on", "home_elo", "away_elo"]]
 
 
+def team_match_elo(games: pd.DataFrame, elo: pd.DataFrame) -> pd.DataFrame:
+    """One row per (game, team): pre-match Elo, with gaps filled.
+
+    The Elo source only rates matches where both clubs have a rating, so some
+    clubs (mostly promoted sides, e.g. Lecce, Monza, Le Havre, St Pauli, Luton)
+    and their opponents have no value. Gaps are filled in two steps and flagged
+    ``elo_imputed``:
+
+    1. a rated team's mean Elo that season (covers its matches against unrated
+       clubs and the UCL games missing from the fixture file);
+    2. a team never rated that season gets the lowest season-mean Elo among the
+       rated teams of the same competition-season.
+    """
+    e = elo.drop_duplicates("provider_match_id").set_index("provider_match_id")
+    rows = []
+    for side, other in (("home", "away"), ("away", "home")):
+        r = games[["game_id", "comp", "season", f"{side}_team_id"]].rename(columns={f"{side}_team_id": "team_id"})
+        r["elo"] = r["game_id"].map(e[f"{side}_elo"])
+        r["party_id"] = r["game_id"].map(e[f"canonical_{side}_party_id"])
+        r["kickoff"] = r["game_id"].map(e["kickoff_on"])
+        rows.append(r)
+    t = pd.concat(rows, ignore_index=True)
+    t["elo_imputed"] = t["elo"].isna()
+    team_mean = t.groupby(["team_id", "season"])["elo"].transform("mean")
+    rated = t.dropna(subset=["elo"]).groupby(["comp", "season", "team_id"])["elo"].mean()
+    floor = rated.groupby(["comp", "season"]).min()
+    t["elo"] = t["elo"].fillna(team_mean)
+    t["elo"] = t["elo"].fillna(pd.Series(list(zip(t["comp"], t["season"])), index=t.index).map(floor))
+    return t
+
+
 def team_table(games: pd.DataFrame, elo: pd.DataFrame, src: Path = op.OPENPLAY_DIR) -> pd.DataFrame:
-    """Per (team, comp, season): party id, name, pre-season Elo, cohort.
+    """Per (team, season): party id, name, league, pre-season Elo, cohort.
 
     Pre-season Elo is the team's pre-match Elo before its **first league
     match** of the season, so the cohort can't leak the season's outcome.
+    Clubs the Elo source never rates get the league-season floor (see
+    ``team_match_elo``); they can't be top-6 PL or a superclub, so this only
+    places them in cohort C or D.
     """
     pn = pd.read_csv(src / "canonical__party_name.csv.gz").drop_duplicates("party_id")
     names = dict(zip(pn["party_id"], pn["name"]))
-    e = elo.set_index("provider_match_id")
-    rows = []
-    for g in games.itertuples():
-        if g.game_id not in e.index:
-            continue
-        r = e.loc[g.game_id]
-        if isinstance(r, pd.DataFrame):
-            r = r.iloc[0]
-        for side in ("home", "away"):
-            rows.append(dict(
-                team_id=int(r[f"provider_{side}_team_id"]) if pd.notna(r[f"provider_{side}_team_id"]) else None,
-                party_id=r[f"canonical_{side}_party_id"], comp=g.comp, season=g.season,
-                kickoff=r["kickoff_on"], elo=r[f"{side}_elo"],
-            ))
-    t = pd.DataFrame(rows).dropna(subset=["team_id"])
-    t = t.sort_values("kickoff")
-    league = t[t["comp"].isin(LEAGUES)]
-    first = league.dropna(subset=["elo"]).groupby(["team_id", "season"]).first().reset_index()
-    first = first.rename(columns={"elo": "preseason_elo"})[["team_id", "season", "comp", "party_id", "preseason_elo"]]
+    t = team_match_elo(games, elo)
+    league = t[t["comp"].isin(LEAGUES)].sort_values("kickoff")
+    party = league.dropna(subset=["party_id"]).groupby(["team_id", "season"])["party_id"].agg(lambda s: s.mode().iloc[0])
+    first = league.groupby(["team_id", "season"]).agg(
+        comp=("comp", "first"), preseason_elo=("elo", "first"), elo_imputed=("elo_imputed", "all")).reset_index()
+    first["party_id"] = first.set_index(["team_id", "season"]).index.map(party)
     first["team"] = first["party_id"].map(names)
     first["league"] = first["comp"].map(LEAGUES)
 
@@ -439,12 +460,17 @@ def value_stage(out: Path = STUDY_DIR, processes: int = 4) -> Path:
     modal = players.dropna(subset=["role"]).groupby("provider_player_id")["role"].agg(lambda s: s.mode().iloc[0])
     actions["position_group"] = actions["position_group"].fillna(actions["player_id"].map(modal))
 
-    elo = match_elo().drop_duplicates("provider_match_id").set_index("provider_match_id")
     home = games.set_index("game_id")["home_team_id"]
     is_home = actions["team_id"].to_numpy() == actions["game_id"].map(home).to_numpy()
-    h_elo, a_elo = actions["game_id"].map(elo["home_elo"]), actions["game_id"].map(elo["away_elo"])
+    te = team_match_elo(games, match_elo())
+    h = te.merge(games[["game_id", "home_team_id"]], on="game_id")
+    h_side = (h["team_id"] == h["home_team_id"])
+    hm, aw = h[h_side].set_index("game_id"), h[~h_side].set_index("game_id")
+    h_elo, a_elo = actions["game_id"].map(hm["elo"]), actions["game_id"].map(aw["elo"])
+    h_imp, a_imp = actions["game_id"].map(hm["elo_imputed"]), actions["game_id"].map(aw["elo_imputed"])
     actions["team_elo"] = np.where(is_home, h_elo, a_elo).astype("float32")
     actions["opp_elo"] = np.where(is_home, a_elo, h_elo).astype("float32")
+    actions["opp_elo_imputed"] = np.where(is_home, a_imp, h_imp).astype(bool)
 
     vaep_path = out / "vaep.parquet"
     if vaep_path.exists():
@@ -470,7 +496,7 @@ def value_stage(out: Path = STUDY_DIR, processes: int = 4) -> Path:
     actions["aq"] = aq["aq"].astype("float32").to_numpy()
     keep = ["game_id", "action_id", "comp", "season", "team_id", "player_id", "assist_player_id",
             "position_group", "type_id", "result_id", "period_id", "time_seconds", "team_elo", "opp_elo",
-            "vaep", "vaep_off", "vaep_def", "xg", "xt", "D", "aq_expected", "aq"]
+            "opp_elo_imputed", "vaep", "vaep_off", "vaep_def", "xg", "xt", "D", "aq_expected", "aq"]
     actions[keep].to_parquet(path, index=False)
     logger.info("Wrote %s", path)
     return path
@@ -512,6 +538,7 @@ def player_seasons(values: pd.DataFrame, players: pd.DataFrame, teams: pd.DataFr
         aq=("aq", "sum"), aq_mean=("aq", "mean"), opp=("aq_expected", "sum"), opp_mean=("aq_expected", "mean"),
         np_goals=("np_goal", "sum"), np_xg=("np_xg", "sum"), opp_elo=("opp_elo", "mean"),
     )
+    agg["opp_elo_rated"] = v[~v["opp_elo_imputed"]].groupby(keys)["opp_elo"].mean()
     agg["D_mean"] = v[on_ball].groupby(keys)["D"].mean()
     # Assists and xA: credited to the passer named on the shot.
     a = v[goal & v["assist_player_id"].notna()].assign(player_id=lambda d: d["assist_player_id"].astype(int))
