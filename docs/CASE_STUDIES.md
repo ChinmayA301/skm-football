@@ -65,15 +65,16 @@ Use the leaderboard to compare teammates in the same role (e.g. two central midf
 `skm_v3` z-scores each player against their own position group instead of
 the whole league — the fix for the Xhaka problem above. On the 216-match
 sample, position leaders by v3 are face-valid: ball-playing centre-backs
-(Young-Gwon Kim, Kalidou Koulibaly, Willi Orban), Remo Freuler as the top
-defensive midfielder, Yann Sommer as the top goalkeeper. Full methodology
+(Kalidou Koulibaly, Young-Gwon Kim), Hakan Çalhanoğlu and Remo Freuler at
+defensive midfield, Yassine Bounou as the top goalkeeper. Full methodology
 and validation targets: [RESULTS.md](RESULTS.md).
 
 ## Video intelligence: real defender geometry
 
 StatsBomb 360 freeze-frames give real broadcast-derived defender positions,
 not an approximation. Refitting the difficulty component with that geometry
-lifts held-out prediction accuracy (AUC) from 0.690 to 0.829, and shifts
+lifts held-out prediction accuracy (AUC) from 0.807 to 0.886 (both with
+direction-corrected coordinates), and in an earlier build shifted
 rankings toward players who execute under genuine central pressure (e.g.
 Schick, Gündoğan, Rodri) and away from wide players who mostly receive in
 space (Doku, Carrasco). Details in [RESULTS.md](RESULTS.md).

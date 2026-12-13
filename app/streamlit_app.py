@@ -82,7 +82,7 @@ with tab_comp:
     st.caption(
         "Each action scored against what a *positional peer* does with that "
         "action type. Measures position-specific competence, **not** attacking "
-        "intent — ρ(competence, goals+assists) ≈ +0.03 on the sample. "
+        "intent — ρ(competence, goals+assists) ≈ +0.04 on the sample. "
         "v5 layers context-weighted decisive actions + press-breaking on top."
     )
     try:

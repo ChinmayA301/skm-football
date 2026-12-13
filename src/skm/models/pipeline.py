@@ -119,7 +119,7 @@ def run_phase2(
 
     if not skip_360:
         # Layer 3: geometry-aware difficulty from 360 freeze frames where
-        # available (gate-passed: held-out AUC 0.690 → 0.829). D keeps the
+        # available (gate-passed: held-out AUC 0.807 → 0.886). D keeps the
         # event-only value on uncovered rows; D_event preserves it everywhere.
         try:
             from skm.models.freeze_frame import attach_frame_features, fit_difficulty_360

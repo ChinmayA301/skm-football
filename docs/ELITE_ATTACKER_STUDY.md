@@ -175,7 +175,7 @@ source.
 
 | Candidate source | Use | Status |
 |---|---|---|
-| StatsBomb open data (+360) | SKM-Full: difficulty / geometry validation | In use. 360 lifts the difficulty AUC from 0.69 to 0.83 |
+| StatsBomb open data (+360) | SKM-Full: difficulty / geometry validation | In use. 360 lifts the difficulty AUC from 0.81 to 0.89 |
 | OpenPlay (`nlbair/openplay`) | SKM-Lite: broad cross-league + UCL event coverage | **Not yet audited.** Coverage, provenance, licence and event quality must be verified before any use. Reported figures (~26.5k matches incl. UCL, 2014/15–2025/26) are unconfirmed |
 | Understat | M0/M1 baselines for top-5 leagues | Not integrated |
 | Club Elo | Pre-season cohort definition; pre-match opponent strength | Not integrated. Replaces the in-competition goal-difference proxy in `match_context.py`, which can't be used across leagues |

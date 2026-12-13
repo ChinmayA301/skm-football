@@ -86,8 +86,8 @@ From `skm-validate` on the 216-match open sample (reproduce locally):
 
 | Correlation (Spearman) | v1 | v3 (position-normalized) |
 |------------------------|----|----|
-| SKM vs ΔP (not a VAEP clone) | 0.996 | **0.885** |
-| SKM vs progressive actions/90 | −0.13 | **+0.07** |
+| SKM vs ΔP (not a VAEP clone) | 0.993 | **0.882** |
+| SKM vs progressive actions/90 | −0.06 | **+0.11** |
 
 Both targets pass under v3 — full breakdown, including the v2 intermediate
 step and the video-intelligence (360 geometry) results, in
