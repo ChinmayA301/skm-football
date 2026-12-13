@@ -115,6 +115,86 @@ def context_features(
     return X
 
 
+BLOCK_COLS = ("opp_def_height", "possession_share", "final_third_share", "opp_def_height_season")
+DEFENSIVE_TYPES = ("tackle", "interception", "clearance", "foul")
+
+
+def block_features(actions: pd.DataFrame, games: pd.DataFrame, window_s: float = 600.0) -> pd.DataFrame:
+    """Event-only proxies for how deep the opponent is defending, before each action.
+
+    Without freeze frames a low block is invisible to the expectation model,
+    so attackers of dominant teams get a high location-based expectation for
+    actions taken against a packed box. These proxies use only actions
+    *before* the current one in the same game (window ``window_s`` seconds of
+    game clock), plus a season-level prior from the opponent's other games:
+
+    - ``opp_def_height``: mean distance from their own goal-line (metres) of
+      the opponent's tackles, interceptions, clearances and fouls in the
+      window. Low = deep block.
+    - ``possession_share``: the acting team's share of all actions in the window.
+    - ``final_third_share``: share of the acting team's actions in the window
+      that start in the attacking third.
+    - ``opp_def_height_season``: the opponent's mean defensive-action height
+      over its *other* games in the same competition-season (leave-one-game-out).
+
+    Inputs are in the SPADL home-attacks-right frame; output rows align with
+    ``actions.index``. Window values are NaN when the window is empty.
+    """
+    from socceraction.spadl import config as spadl
+
+    g = games.set_index("game_id")
+    a = actions[["game_id", "team_id", "period_id", "time_seconds", "type_id", "start_x"]].copy()
+    a["_pos"] = np.arange(len(a))
+    sort_cols = ["game_id", "action_id"] if "action_id" in actions else ["game_id", "period_id", "time_seconds"]
+    a[sort_cols] = actions[sort_cols]
+    a = a.sort_values(sort_cols, kind="stable")
+    home_id = a["game_id"].map(g["home_team_id"]).to_numpy()
+    away_id = a["game_id"].map(g["away_team_id"]).to_numpy()
+    is_home = a["team_id"].to_numpy() == home_id
+    x = np.where(is_home, a["start_x"].to_numpy(float), 105.0 - a["start_x"].to_numpy(float))
+    def_ids = [spadl.actiontypes.index(t) for t in DEFENSIVE_TYPES]
+    is_def = a["type_id"].isin(def_ids).to_numpy()
+
+    # Monotone game clock, offset per game so windows never cross games.
+    t = ((a["period_id"].to_numpy() - 1) * 2700.0 + a["time_seconds"].to_numpy(float))
+    gid = pd.factorize(a["game_id"])[0]
+    t = pd.Series(t).groupby(gid).cummax().to_numpy() + gid * 1e6
+    start = np.searchsorted(t, t - window_s, side="left")
+    idx = np.arange(len(a))
+
+    def window_sum(v):
+        c = np.concatenate([[0.0], np.cumsum(v, dtype=float)])
+        return c[idx] - c[start]  # actions in [start, i), i.e. strictly before i
+
+    n_all = window_sum(np.ones(len(a)))
+    n_home = window_sum(is_home)
+    home_def_n, home_def_x = window_sum(is_def & is_home), window_sum(np.where(is_def & is_home, x, 0))
+    away_def_n, away_def_x = window_sum(is_def & ~is_home), window_sum(np.where(is_def & ~is_home, x, 0))
+    home_ft_n, away_ft_n = window_sum(is_home & (x > 70)), window_sum(~is_home & (x > 70))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        opp_h = np.where(is_home, away_def_x / away_def_n, home_def_x / home_def_n)
+        share = np.where(is_home, n_home / n_all, (n_all - n_home) / n_all)
+        own_n = np.where(is_home, n_home, n_all - n_home)
+        ft = np.where(is_home, home_ft_n, away_ft_n) / own_n
+
+    # Season prior: opponent's defensive height in its other games.
+    d = pd.DataFrame({"game_id": a["game_id"].to_numpy(), "team_id": a["team_id"].to_numpy(), "x": x})[is_def]
+    d["cs"] = d["game_id"].map(g["comp"].astype(str) + "_" + g["season"].astype(str)) if "comp" in g else "all"
+    per_game = d.groupby(["cs", "team_id", "game_id"])["x"].agg(["sum", "count"])
+    season = per_game.groupby(level=["cs", "team_id"]).transform("sum")
+    loo = ((season["sum"] - per_game["sum"]) / (season["count"] - per_game["count"])).rename("v")
+    loo = loo.reset_index(level="cs", drop=True)
+    opp_id = np.where(is_home, away_id, home_id)
+    key = pd.MultiIndex.from_arrays([opp_id, a["game_id"].to_numpy()], names=["team_id", "game_id"])
+    season_h = loo.reindex(key).to_numpy()
+
+    out = pd.DataFrame({"opp_def_height": opp_h, "possession_share": share, "final_third_share": ft,
+                        "opp_def_height_season": season_h}, index=a["_pos"].to_numpy())
+    out = out.sort_index()
+    out.index = actions.index
+    return out
+
+
 def expected_value(
     X: pd.DataFrame,
     y: pd.Series,

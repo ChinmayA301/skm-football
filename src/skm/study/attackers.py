@@ -502,6 +502,44 @@ def value_stage(out: Path = STUDY_DIR, processes: int = 4) -> Path:
     return path
 
 
+def lowblock_stage(out: Path = STUDY_DIR) -> Path:
+    """Stage 2b: SKM-AQ with event-only low-block proxies in the expectation.
+
+    Kept beside the stage-2 AQ (not replacing it) so the registered results
+    stay reproducible. Writes ``aq_lowblock.parquet`` keyed by game and action.
+    """
+    from skm.models.action_quality import BLOCK_COLS, action_quality, block_features
+
+    path = out / "aq_lowblock.parquet"
+    if path.exists():
+        return path
+    v = pd.read_parquet(out / "values.parquet", columns=[
+        "game_id", "action_id", "team_id", "player_id", "position_group", "type_id", "result_id",
+        "period_id", "time_seconds", "opp_elo", "vaep"])
+    xy = load_stage("actions", out, cols=["game_id", "action_id", "start_x", "start_y", "end_x", "end_y"])
+    v = v.merge(xy, on=["game_id", "action_id"], how="left")
+    for c in ("x", "y"):
+        v[f"end_{c}"] = v[f"end_{c}"].fillna(v[f"start_{c}"])
+    games = load_stage("games", out)
+    logger.info("Low-block proxies")
+    v = v.join(block_features(v, games).astype("float32"))
+    logger.info("SKM-AQ with low-block proxies")
+    base = ("opp_elo",)
+    res = {}
+    for name, extra in (("base", base), ("lb", base + tuple(BLOCK_COLS))):
+        aq = action_quality(v.rename(columns={"vaep": "delta_p"}), games, "delta_p", "situation", extra=extra)
+        y = v["vaep"].to_numpy(float)
+        r2 = 1 - np.var(y - aq["aq_expected"].to_numpy()) / np.var(y)
+        logger.info("expectation model %s: out-of-fold R2 = %.4f", name, r2)
+        res[name] = aq
+    v["aq_lb_expected"] = res["lb"]["aq_expected"].astype("float32").to_numpy()
+    v["aq_lb"] = res["lb"]["aq"].astype("float32").to_numpy()
+    keep = ["game_id", "action_id", *BLOCK_COLS, "aq_lb_expected", "aq_lb"]
+    v[keep].to_parquet(path, index=False)
+    logger.info("Wrote %s", path)
+    return path
+
+
 # --------------------------------------------------------------------------- players
 
 UCL_MIN_MINUTES = 270  # declared here, not in the pre-registration: ≥3 full UCL matches for H5
@@ -541,7 +579,8 @@ def ranked_scores(v: pd.DataFrame, keys: List[str]) -> pd.DataFrame:
     """
     out = {}
     pos = v["position_group"].fillna("UNK")
-    for src, name in (("aq", "aq_rank"), ("vaep", "vaep_rank")):
+    sources = [("aq", "aq_rank"), ("vaep", "vaep_rank")] + ([("aq_lb", "aq_lb_rank")] if "aq_lb" in v else [])
+    for src, name in sources:
         r = v.groupby([pos, v["type_id"]])[src].rank(pct=True) - 0.5
         g = r.groupby([v[k] for k in keys])
         sums, n = g.sum(), g.size()
@@ -577,6 +616,9 @@ def player_seasons(values: pd.DataFrame, players: pd.DataFrame, teams: pd.DataFr
         np_goals=("np_goal", "sum"), np_xg=("np_xg", "sum"), opp_elo=("opp_elo", "mean"),
     )
     agg["opp_elo_rated"] = v[~v["opp_elo_imputed"]].groupby(keys)["opp_elo"].mean()
+    if "aq_lb" in v:
+        agg["aq_lb_mean"] = v.groupby(keys)["aq_lb"].mean()
+        agg["opp_def_height"] = v.groupby(keys)["opp_def_height"].mean()
     agg = agg.join(ranked_scores(v, keys))
     agg["D_mean"] = v[on_ball].groupby(keys)["D"].mean()
     # Assists and xA: credited to the passer named on the shot.
@@ -624,6 +666,9 @@ def players_stage(out: Path = STUDY_DIR) -> Path:
     if path.exists():
         return path
     values = pd.read_parquet(out / "values.parquet")
+    lb = out / "aq_lowblock.parquet"
+    if lb.exists():
+        values = values.merge(pd.read_parquet(lb), on=["game_id", "action_id"], how="left")
     players = load_stage("players", out)
     modal = players.dropna(subset=["role"]).groupby("provider_player_id")["role"].agg(lambda s: s.mode().iloc[0])
     players["role"] = players["role"].fillna(players["provider_player_id"].map(modal))
