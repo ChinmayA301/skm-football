@@ -38,6 +38,8 @@ METRICS = {
     "M4r_competence_rank": "M4r competence (rank-based)",
     "M5_aq90": "M5 SKM-AQ /90",
     "aq_mean": "SKM-AQ per action",
+    "aq_rank": "SKM-AQ rank-based (EB-shrunk)",
+    "vaep_rank": "VAEP rank-based (EB-shrunk)",
 }
 
 
@@ -222,6 +224,81 @@ def h5_consistency(ps: pd.DataFrame) -> Dict[str, float]:
     return p
 
 
+def rerun_ranked(att: pd.DataFrame, ps: pd.DataFrame) -> Dict[str, float]:
+    """H2 and H5 on rank-based, EB-shrunk AQ. Specified after the first run, so
+    reported as a separate family, not as a replacement for the registered tests."""
+    print("\nRe-run (declared after the first run): H2 and H5 on rank-based SKM-AQ")
+    p = {}
+    ab = att[att.cohort.isin(["A", "B"])]
+    for col in ("aq_rank", "aq_rank_raw", "vaep_rank"):
+        est = role_stratified_diff(ab, col, "A", "B")
+        draws = cluster_boot(ab, lambda d, col=col: role_stratified_diff(d, col, "A", "B"))
+        if col == "aq_rank":
+            p["H2r aq_rank"] = p_two_sided(draws)
+        print(line(f"H2r A − B, role-stratified {METRICS.get(col, col + ' (unshrunk)')}", est, *ci(draws),
+                   f"p={p_two_sided(draws):.3f}"))
+    # Dominance check: ranked AQ falls with team strength in every league, and the
+    # superclubs dominate their leagues more than the PL top 6 do. Residualise on
+    # team Elo relative to the league-season mean (pooled OLS on ranks), then retest.
+    league_mean = att.groupby(["league", "season"])["preseason_elo"].transform("mean")
+    a2 = att.assign(dominance=att["preseason_elo"] - league_mean)
+    print(f"    ρ(team dominance, aq_rank) = {spearmanr(a2['dominance'], a2['aq_rank'])[0]:+.3f}; "
+          f"mean dominance A {a2.loc[a2.cohort == 'A', 'dominance'].mean():+.0f}, "
+          f"B {a2.loc[a2.cohort == 'B', 'dominance'].mean():+.0f} Elo")
+
+    def resid_diff(d):
+        X = np.c_[np.ones(len(d)), d["dominance"].to_numpy()]
+        y = d["aq_rank"].to_numpy()
+        beta = np.linalg.lstsq(X, y, rcond=None)[0]
+        d = d.assign(aq_rank_adj=y - X[:, 1] * beta[1])
+        return role_stratified_diff(d[d.cohort.isin(["A", "B"])], "aq_rank_adj", "A", "B")
+    draws = cluster_boot(a2, resid_diff)
+    print(line("H2r A − B, aq_rank adjusted for league dominance", resid_diff(a2), *ci(draws),
+               f"p={p_two_sided(draws):.3f}"))
+    for c in ("A", "B", "C", "D"):
+        print(f"    cohort {c} mean aq_rank {att.loc[att.cohort == c, 'aq_rank'].mean():+.4f}  "
+              f"(mean within-season percentile {att.groupby('season')['aq_rank'].rank(pct=True)[att.cohort == c].mean():.2f})")
+
+    dom = ps[ps.eligible]
+    ucl = ps[(ps.scope == "ucl") & (ps.minutes >= st.UCL_MIN_MINUTES)]
+    m = dom.merge(ucl, on=["player_id", "season"], suffixes=("_dom", "_ucl"))
+    m["club"] = m["club_dom"]
+    for col in ("aq_rank", "aq_rank_raw", "vaep_rank", "M1_xgxa90"):
+        r = spearmanr(m[f"{col}_dom"], m[f"{col}_ucl"], nan_policy="omit")[0]
+        draws = cluster_boot(m, lambda d, col=col: spearmanr(d[f"{col}_dom"], d[f"{col}_ucl"], nan_policy="omit")[0],
+                             strata=None)
+        print(line(f"H5r within-player ρ(dom, UCL) {METRICS.get(col, col + ' (unshrunk)')}", r, *ci(draws)))
+
+    def diff(d):
+        return (spearmanr(d["aq_rank_dom"], d["aq_rank_ucl"], nan_policy="omit")[0]
+                - spearmanr(d["M1_xgxa90_dom"], d["M1_xgxa90_ucl"], nan_policy="omit")[0])
+    draws = cluster_boot(m, diff, strata=None)
+    p["H5r aq_rank−m1"] = float(min(1.0, 2 * (draws <= 0).mean()))
+    print(line("H5r ρ(AQ rank) − ρ(M1/90)", diff(m), *ci(draws), f"p={p['H5r aq_rank−m1']:.3f}"))
+
+    # Does the EB shrinkage itself (it scales with action count) drive H5r? Partial out minutes.
+    def partial(d, col):
+        from numpy.linalg import lstsq
+        z = d[[f"{col}_dom", f"{col}_ucl", "minutes_dom", "minutes_ucl"]].rank()
+        X = np.c_[np.ones(len(z)), z["minutes_dom"], z["minutes_ucl"]]
+        a = z[f"{col}_dom"] - X @ lstsq(X, z[f"{col}_dom"], rcond=None)[0]
+        b = z[f"{col}_ucl"] - X @ lstsq(X, z[f"{col}_ucl"], rcond=None)[0]
+        return float(np.corrcoef(a, b)[0, 1])
+    for col in ("aq_rank", "M1_xgxa90"):
+        print(f"  partial ρ(dom, UCL | minutes in both) {METRICS[col]:30s} {partial(m, col):+.3f}")
+
+    print("\nSensitivity of the re-run by minutes threshold")
+    for thr in (600, 900, 1500):
+        a = ps[(ps.scope == "league") & (ps.att_minutes >= thr) & ps.role.isin(st.ATTACKING_ROLES)]
+        d = role_stratified_diff(a[a.cohort.isin(["A", "B"])], "aq_rank", "A", "B")
+        mm = a.merge(ucl, on=["player_id", "season"], suffixes=("_dom", "_ucl"))
+        r = spearmanr(mm["aq_rank_dom"], mm["aq_rank_ucl"])[0]
+        r1 = spearmanr(mm["M1_xgxa90_dom"], mm["M1_xgxa90_ucl"])[0]
+        print(f"  ≥{thr:4d} min: n={len(a):4d}  H2r A−B {d:+.5f}   H5r n={len(mm):3d} ρ AQ rank {r:+.3f} vs M1 {r1:+.3f}")
+    print("  Holm (re-run family):", {k: round(v, 4) for k, v in holm(p).items()})
+    return p
+
+
 # --------------------------------------------------------------------------- experiments
 
 
@@ -285,7 +362,7 @@ def exp_d(ps: pd.DataFrame) -> None:
     for col in METRICS:
         pct[col] = att.groupby("season")[col].rank(pct=True)
     key = pct.set_index(["player_id", "season"])
-    for col in ("M5_aq90", "aq_mean", "M1_xgxa90", "M3_vaep90", "M0_npga90"):
+    for col in ("M5_aq90", "aq_mean", "aq_rank", "vaep_rank", "M1_xgxa90", "M3_vaep90", "M0_npga90"):
         a0 = key.loc[list(zip(movers.player_id, movers.season_0)), col].to_numpy()
         a1 = key.loc[list(zip(movers.player_id, movers.season_1)), col].to_numpy()
         s0 = key.loc[list(zip(stayers.player_id, stayers.season_0)), col].to_numpy()
@@ -333,6 +410,7 @@ def main(argv: List[str] | None = None) -> int:
     print("\nHolm-adjusted p-values")
     print("  primary:    ", {k: round(v, 4) for k, v in holm(primary).items()})
     print("  exploratory:", {k: round(v, 4) for k, v in holm(exploratory).items()})
+    rerun_ranked(att, ps)
     exp_a(att)
     temporal_stability(ps)
     exp_d(ps)

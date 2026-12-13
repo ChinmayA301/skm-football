@@ -515,6 +515,44 @@ def _competence(values: pd.DataFrame, rank_based: bool) -> pd.Series:
     return c.set_index("player_id")["competence"]
 
 
+def eb_shrinkage_k(sums: pd.Series, counts: pd.Series, var_action: float, min_n: int = 100) -> float:
+    """Empirical-Bayes prior strength k = within-player variance / between-player variance.
+
+    ``sums``/``counts`` are per player-season sums and counts of a centred
+    per-action score. Between-player variance is the variance of the means
+    minus their average sampling variance (players with ≥ ``min_n`` actions).
+    """
+    ok = counts >= min_n
+    means = sums[ok] / counts[ok]
+    tau2 = means.var() - (var_action / counts[ok]).mean()
+    return float(var_action / tau2) if tau2 > 0 else float("inf")
+
+
+def ranked_scores(v: pd.DataFrame, keys: List[str]) -> pd.DataFrame:
+    """Rank-based SKM-AQ and VAEP per (player, season, scope).
+
+    Each action is scored by its percentile among all study actions of the
+    same type by players in the same position (pooled over competitions and
+    seasons, so domestic and UCL share one scale), centred at 0. A
+    player-season's score is the mean centred percentile shrunk to 0 with an
+    empirical-Bayes prior: sum / (n + k), k estimated from league seasons.
+    Added after the first run: season-level raw AQ was too noisy (see
+    docs/ELITE_ATTACKER_RESULTS.md §3, §6).
+    """
+    out = {}
+    pos = v["position_group"].fillna("UNK")
+    for src, name in (("aq", "aq_rank"), ("vaep", "vaep_rank")):
+        r = v.groupby([pos, v["type_id"]])[src].rank(pct=True) - 0.5
+        g = r.groupby([v[k] for k in keys])
+        sums, n = g.sum(), g.size()
+        league = sums.index.get_level_values("scope") == "league"
+        k = eb_shrinkage_k(sums[league], n[league], float(r.var()))
+        logger.info("%s: empirical-Bayes k = %.0f actions", name, k)
+        out[name] = sums / (n + k)
+        out[f"{name}_raw"] = sums / n
+    return pd.DataFrame(out)
+
+
 def player_seasons(values: pd.DataFrame, players: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
     """One row per (player, season, scope) where scope is 'league' or 'ucl'."""
     import socceraction.spadl.config as sc
@@ -539,6 +577,7 @@ def player_seasons(values: pd.DataFrame, players: pd.DataFrame, teams: pd.DataFr
         np_goals=("np_goal", "sum"), np_xg=("np_xg", "sum"), opp_elo=("opp_elo", "mean"),
     )
     agg["opp_elo_rated"] = v[~v["opp_elo_imputed"]].groupby(keys)["opp_elo"].mean()
+    agg = agg.join(ranked_scores(v, keys))
     agg["D_mean"] = v[on_ball].groupby(keys)["D"].mean()
     # Assists and xA: credited to the passer named on the shot.
     a = v[goal & v["assist_player_id"].notna()].assign(player_id=lambda d: d["assist_player_id"].astype(int))

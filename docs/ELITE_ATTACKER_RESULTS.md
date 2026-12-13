@@ -43,8 +43,8 @@ H1, H3 and H4 are exploratory and Holm-corrected as a separate family.
 
 | Hypothesis | Result | Verdict |
 |---|---|---|
-| **H2** Superclub attackers execute better under comparable conditions (primary) | A − B mean SKM-AQ per action −0.0002 [−0.0011, +0.0009], Holm p = 1.0. Per 90: −0.035 [−0.072, +0.003] | **Not supported.** No detectable A–B gap in execution. |
-| **H5** AQ more stable domestic ↔ UCL than output (primary) | Within-player ρ: AQ/90 0.20 [0.09, 0.29], xG+xA/90 0.57 [0.48, 0.63]. Difference −0.37 [−0.45, −0.27] | **Falsified.** AQ is *less* portable than xG+xA. |
+| **H2** Superclub attackers execute better under comparable conditions (primary) | A − B mean SKM-AQ per action −0.0002 [−0.0011, +0.0009], Holm p = 1.0. Per 90: −0.035 [−0.072, +0.003] | **Not supported.** No detectable A–B gap in execution. The rank-based re-run (§6) tilts towards A, but the gap is not significant after the dominance adjustment. |
+| **H5** AQ more stable domestic ↔ UCL than output (primary) | Within-player ρ: AQ/90 0.20 [0.09, 0.29], xG+xA/90 0.57 [0.48, 0.63]. Difference −0.37 [−0.45, −0.27] | **Falsified.** AQ is *less* portable than xG+xA. Rank-based AQ (§6) is as portable, 0.52, but not more. |
 | H1 PL attackers face harder conditions | Opponent Elo: PL +85 [+76, +93] (rated opponents only: +77 [+72, +83]). Difficulty D: +0.024 [+0.008, +0.038]. E[ΔP\|X]: PL +0.0002 [+0.0001, +0.0004], i.e. *easier* | **Supported** on opponent strength and D (Holm p ≤ 0.02). The situational expectation points the other way. |
 | H3 Team strength inflates output relative to AQ | ρ(team Elo, pct(npG+A) − pct(AQ)) +0.28 [+0.21, +0.34]; with xG+xA +0.27 [+0.20, +0.32]; ρ(team Elo, opportunity/90) +0.50 [+0.41, +0.58] | **Supported** (Holm p < 0.001). |
 | H4 PL has more depth, superclubs a higher top tier | PL − non-PL AQ/90 median +0.009 [−0.009, +0.032]; P95 +0.023 [−0.025, +0.053] | **Falsified as stated.** The two differences have the same sign, and neither CI excludes 0. The descriptives below still point towards "depth vs ceiling". |
@@ -125,6 +125,12 @@ be decided with a season-level AQ this noisy. On these data the answer is
 across competitions better than output (H5) is falsified for SKM-AQ as
 built here.
 
+§6 re-runs H2 and H5 on a rank-based, shrunk AQ that is about three times
+as repeatable. H5 is still not supported: AQ now ports as well as output,
+not better. On H2, top-6 PL attackers edge the superclubs, but most of that
+gap is a penalty for team dominance, and it is not significant once that is
+adjusted for.
+
 ## 4. Robustness
 
 | Minimum domestic minutes | n | H2 A − B (AQ per action) | H5 ρ AQ vs M1 |
@@ -167,12 +173,93 @@ Neither primary conclusion depends on the minutes threshold.
 10. **M4** is v4 competence computed on VAEP. The rank-based variant (M4r)
     is reported alongside it.
 
-## 6. Next steps that would change the conclusions
+## 6. Re-run: H2 and H5 on rank-based SKM-AQ
 
-- **A more reliable AQ.** Pool AQ across seasons with player-level shrinkage,
-  or rank it within action type, as M4r does for competence. Phase 2 found
-  that ranking lifts within-position reliability from 0.11 to 0.41. H2 and
-  H5 should be re-run on that version before the nulls are interpreted.
+*Specified after the first run, so it is reported as its own family. It
+does not replace the registered tests above.*
+
+**Measure.** Each action's AQ is scored by its percentile among all study
+actions of the same type by players in the same position. Percentiles are
+pooled across competitions and seasons, so league and UCL games share one
+scale, and centred at 0. A player-season's score is the mean centred
+percentile shrunk towards 0 with an empirical-Bayes prior:
+sum / (n + k). The prior strength k is estimated from the league seasons:
+k ≈ 233 actions for AQ and 250 for the same construction on raw VAEP.
+Code: `ranked_scores` in `src/skm/study/attackers.py`.
+
+**Reliability is fixed.** Season-to-season ρ is 0.45 [0.37, 0.52], up from
+0.16 for raw per-action AQ. That is level with rank-based competence (0.46)
+and npG+A (0.44), though still below npxG+xA (0.58). For the 42 PL ↔ top-5
+movers, pre/post agreement rises from ρ 0.00 to 0.33.
+
+| | Registered (raw AQ) | Re-run (rank-based AQ) |
+|---|---|---|
+| H2: A − B, role-stratified | −0.0002 [−0.0011, +0.0009] | **+0.0095 [+0.0011, +0.0170]**, p = 0.028, Holm 0.056 |
+| H2: same, adjusted for league dominance | — | +0.0061 [−0.0022, +0.0131], p = 0.13 |
+| H5: within-player ρ domestic ↔ UCL, AQ | 0.20 [0.09, 0.29] | 0.52 [0.39, 0.61] |
+| H5: same for npxG+xA | 0.57 [0.48, 0.63] | 0.57 [0.48, 0.63] |
+| H5: ρ(AQ) − ρ(npxG+xA) | −0.37 [−0.45, −0.27] | −0.05 [−0.16, +0.06] |
+
+### H5r: now as portable as output, not more
+
+Rank-based AQ carries across competitions about as well as npxG+xA: 0.52
+vs 0.57. The difference CI is centred near 0, so H5 is still not supported.
+Its registered direction ("more stable than output") would need the CI to
+sit above 0. This does not depend on the shrinkage: unshrunk 0.51, and
+0.50 vs 0.54 after partialling out minutes in both competitions. At ≥1,500
+minutes AQ edges ahead (0.58 vs 0.55), but the paired difference is not
+significant.
+
+### H2r: top-6 PL attackers rank higher, but it is mostly team dominance
+
+On the ranked measure, cohort A (top-6 PL) attackers score *above*
+cohort B (superclubs). That is the opposite of H2's prediction. B sits at
+the 33rd within-season percentile against A's 50th. Before reading this as
+"PL elite attackers execute better", two checks:
+
+- **Ranked AQ falls with team strength in every league.** ρ with
+  pre-season Elo is −0.18 to −0.31 by league. Within their own leagues, the
+  four superclubs' attackers sit at the 34th percentile, the other top-4
+  clubs in those leagues at the 42nd, and everyone else at the 53rd. A
+  likely cause is something SKM-Lite cannot see: dominant teams' attackers
+  play many final-third actions against packed defences. Those actions
+  carry a high location-based expectation and return less. Without 360
+  data the expectation model cannot price the low block.
+- **The superclubs dominate their leagues far more.** Mean pre-season Elo
+  above the league-season mean is +249 for B and +140 for A. Adjusting
+  aq_rank for this dominance cuts the A − B gap by a third, to +0.006
+  [−0.002, +0.013], and the CI then includes 0. The gap also halves at
+  ≥1,500 minutes.
+
+**The situation adjustment adds little once actions are ranked.**
+Rank-based AQ and rank-based VAEP correlate at 0.98, and both at
+0.96–0.98 with rank-based competence (M4r). Every H2r and H5r number for
+ranked VAEP is within noise of ranked AQ. Ranking within position and
+action type already absorbs most of what E[ΔP | situation] removes under
+SKM-Lite. The ranked measures also do not track output: ρ with npG+A is
+−0.07. They measure how well a player executes each type of action, not
+how much value they create.
+
+### Updated reading
+
+- **H2.** Under comparable conditions there is no evidence that superclub
+  attackers execute better than top-6 PL attackers. The raw measure was too
+  noisy to tell. The reliable measure points the other way (A > B), but not
+  significantly after Holm. Most of that edge goes once team dominance is
+  accounted for. The defensible statement: **no detectable execution gap
+  in either direction, once the superclubs' greater league dominance is
+  allowed for.** Separating "better attackers" from "attackers playing
+  against deeper blocks" needs 360 data.
+- **H5.** Falsified as registered. With a reliable measure, context-adjusted
+  execution ports across competitions *as well as* xG-based output, but
+  not better.
+- H1 and H3 are unaffected.
+
+## 7. Next steps that would change the conclusions
+
+- **A low-block term in the expectation model.** 360 freeze frames, or an
+  event-only proxy such as the opponent's defensive-line height, could
+  separate execution from the dominance penalty found in §6.
 - **Lower-variance VAEP.** More training games or ensembling. The StatsBomb
   ceiling check showed model variance, not the data provider, limits
   agreement.
