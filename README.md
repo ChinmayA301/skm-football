@@ -20,8 +20,8 @@ The headline metric is **competence (v4)**: every action scored against what
 a *positional peer* does with that action type, so it measures
 **position-specific competence, not attacking intent**. On 216 open-data
 matches it is largely decoupled from output — ρ(competence, goals+assists) =
-**+0.04** — and surfaces ball-winners and defenders outcome metrics miss
-(Reijnders 18th, Kovačić 22nd and Kanté 32nd of 233, all with *zero* goals or
+**+0.01** — and surfaces ball-winners and defenders outcome metrics miss
+(Kovačić 13th, Reijnders 22nd and Kanté 27th of 233, all with *zero* goals or
 assists). **v5** layers
 context-weighted decisive actions (a low-xG comeback winner ≫ a high-xG
 tap-in), press-breaking, and match importance (opponent strength ×
@@ -160,7 +160,7 @@ Reports write to `data/reports/` (not committed; regenerate after building score
 
 | Limit | Why it's there |
 |---|---|
-| ρ(v3, progressive/90) is only modestly positive (+0.11) | The position-normalization fix works, but the effect is modest — next lever is moment-type weighting, not more tuning |
+| ρ(v3, progressive/90) is only modestly positive (+0.09) | The position-normalization fix works, but the effect is modest — next lever is moment-type weighting, not more tuning |
 | Competence ranks are noisy for individual players | Split-half reliability is ~0.29 (score half a player's matches, predict the other half); a player-level shrinkage tuned on held-out data keeps thin samples off the top, but ranks a few places apart aren't meaningful |
 | 216-match sample mixes club and tournament contexts | Not full seasons; FotMob benchmark coverage is Bundesliga-only |
 | Off-ball involvement not credited | StatsBomb 360 samples positions at event time only, not continuously |

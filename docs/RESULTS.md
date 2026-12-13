@@ -16,13 +16,17 @@ La Liga 20/21 — 487,496 scored actions, 233 players with ≥400 actions).
 > v1/90 by rank ρ 0.998, competence by 0.999, v3 by 0.998, and every headline
 > correlation by ≤ 0.03.
 >
-> **Most of the movement since the previous rebuild is VAEP retraining
-> noise, not the fix.** VAEP's train/validation split is unseeded
-> (`SklearnVAEP.fit`), so two rebuilds with identical code give player ΔP/90
-> rank ρ 0.79, v3 rank ρ 0.79 and competence rank ρ 0.93. Every number below
-> comes from one end-to-end rebuild with the fix. Expect the second decimal
-> and individual ranks to shift by similar amounts on any rebuild until the
-> split is seeded.
+> **VAEP's train/validation split is now seeded** (`VAEP_SPLIT_SEED`).
+> Before, it was unseeded, and that, not the D fix, drove most of the
+> movement since the previous rebuild: two rebuilds of identical code gave
+> player ΔP/90 rank ρ 0.79, v3 rank ρ 0.79 and competence rank ρ 0.93. Two
+> seeded rebuilds now give identical ΔP, D, SKM, v2 and v3. All numbers
+> below come from a seeded end-to-end rebuild with the D fix, so they
+> reproduce exactly, but they are still one draw of the split: the
+> unseeded builds show how much the second decimal and individual ranks
+> depend on it. The rebuild re-fetches StatsBomb data, and a failed
+> lineup fetch (e.g. HTTP 429) is only logged as a warning, which leaves
+> that game without positions. Check the log for `Lineup fetch failed`.
 >
 > **Earlier rebuild, 2026-12-12.** That rebuild changed several headline figures, for three reasons:
 > (1) the previously committed data predated the July position-mapping fix
@@ -46,8 +50,8 @@ and **v5 layers decisive-action + match context on top of it**.
 
 | Layer | Role | Headline result |
 |---|---|---|
-| **v4 — Competence** | **BASE** | Each action scored vs positional-peer expectation for that type. **ρ(competence, goals+assists) = +0.04** — decoupled from output. Ball-winners with *zero* goals or assists rank high (Reijnders 18th, Kovačić 22nd, Kanté 32nd); top-40 holds 7 centre-backs vs VAEP's 4 and G+A's 0. |
-| **v5 — Contextual** | on v4 | Context-weighted decisive actions (low-xG & comeback/late/knockout weighted up) + press-breaking + match importance (opponent strength × competition stage). ρ(v5, goals/90) = +0.01 — decisive rewarded *within context*, not by tally. |
+| **v4 — Competence** | **BASE** | Each action scored vs positional-peer expectation for that type. **ρ(competence, goals+assists) = +0.01** — decoupled from output. Ball-winners with *zero* goals or assists rank high (Kovačić 13th, Reijnders 22nd, Kanté 27th); top-40 holds 7 centre-backs vs VAEP's 4 and G+A's 0. |
+| **v5 — Contextual** | on v4 | Context-weighted decisive actions (low-xG & comeback/late/knockout weighted up) + press-breaking + match importance (opponent strength × competition stage). ρ(v5, goals/90) = −0.01 — decisive rewarded *within context*, not by tally. |
 
 See "Position competence vs traditional metrics" below for the full comparison.
 
@@ -66,16 +70,17 @@ The project set two falsifiable targets before running any position-level fix:
 
 | Target | v1 | v2 | v3 | Met? |
 |---|---|---|---|---|
-| ρ(SKM, ΔP) < 0.99 (not a VAEP clone) | 0.993 | 0.957 | **0.882** | ✅ |
-| ρ(SKM, progressive actions/90) > 0 (doesn't punish structural work) | −0.06 | −0.14 | **+0.11** | ✅ |
+| ρ(SKM, ΔP) < 0.99 (not a VAEP clone) | 0.993 | 0.964 | **0.852** | ✅ |
+| ρ(SKM, progressive actions/90) > 0 (doesn't punish structural work) | −0.04 | −0.11 | **+0.09** | ✅ |
 
 v2 alone did not pass the second target — moment-sharing by touch share
 initially made it *worse* by channeling value toward attackers present in
 shot-ending moments. The fix wasn't a tuned parameter; it was pre-registered:
 compare players within their position group. v3's correlation is barely
-positive (+0.11), stated honestly rather than inflated, but the sign flip
+positive (+0.09), stated honestly rather than inflated, but the sign flip
 is real and the position leaders are face-valid: ball-playing centre-backs
-(Koulibaly, Young-Gwon Kim), Çalhanoğlu and Freuler at DM, Bounou at GK.
+(Akaydin, Koulibaly, Young-Gwon Kim), Çalhanoğlu and Freuler at DM,
+Hrádecký at GK.
 
 **But v3 wasn't enough** — tested on the full 2015/16 Premier League, it
 still buried N'Golo Kanté (v1 #151 → v3 #93), because position-normalization
@@ -91,12 +96,12 @@ outcome metrics miss:
 
 | Competence vs… | Spearman ρ |
 |---|---|
-| Goals + Assists /90 | **+0.04** |
-| Assists /90 | −0.01 |
-| xG /90 | +0.16 |
-| Progressive actions /90 | +0.20 |
-| VAEP ΔP /90 | +0.46 |
-| SKM v1 /90 | +0.44 |
+| Goals + Assists /90 | **+0.01** |
+| Assists /90 | −0.03 |
+| xG /90 | +0.12 |
+| Progressive actions /90 | +0.27 |
+| VAEP ΔP /90 | +0.49 |
+| SKM v1 /90 | +0.48 |
 
 **Who each metric's top-40 rewards** (position mix — regenerate with
 `python scripts/make_position_balance_chart.py`):
@@ -104,13 +109,13 @@ outcome metrics miss:
 | Metric | Attackers (W+ST) | Defenders (CB+FB) | Midfield (DM+CM+AM) | GK | of which CB |
 |---|---|---|---|---|---|
 | Goals+assists /90 | 29 | 5 | 6 | 0 | 0 |
-| VAEP ΔP /90 | 17 | 11 | 12 | 0 | 4 |
-| **Competence (v4)** | **15** | **16** | **9** | 0 | **7** |
+| VAEP ΔP /90 | 17 | 12 | 9 | 2 | 4 |
+| **Competence (v4)** | **14** | **16** | **10** | 0 | **7** |
 
 The sharpest single number is the last column: ranking by output puts **no**
 centre-back in the top 40, VAEP four, competence **seven**. Competence's
-top 40 holds two fewer attackers than VAEP's (15 vs 17) and five more
-defenders (16 vs 11); neither has a goalkeeper.
+top 40 holds three fewer attackers than VAEP's (14 vs 17) and four more
+defenders (16 vs 12); VAEP's includes two goalkeepers, competence's none.
 
 > **Why G+A is ranked per 90 here.** Raw goals+assists cannot rank this sample.
 > 98 of the 233 qualified players have zero G+A and **17 are tied at exactly 2**,
@@ -119,8 +124,8 @@ defenders (16 vs 11); neither has a goalkeeper.
 > continuous, ties-free, and the like-for-like comparison against VAEP /90.
 
 The "uncovered" players — high competence, **zero** goals+assists — include
-Reijnders (18th of 233), Kovačić (22nd), Kanté (32nd), Orban (38th) and Süle
-(42nd), tied last by output. Rüdiger (59th) and Van Dijk (63rd) sit
+Kovačić (13th of 233), Reijnders (22nd), Kanté (27th), Süle (39th), Rüdiger
+(41st) and Orban (42nd), tied last by output. Van Dijk (54th) sits
 mid-table rather than near the top.
 
 **Small-sample shrinkage.** Without it, Doku ranked **1st** on ~400 actions
@@ -131,14 +136,14 @@ D fix): split the games in half, score one half,
 predict the other half's raw competence. K = 400 beat no player-level
 shrinkage on 4 of 4 random splits (Spearman +0.007 to +0.035) and beat
 raising the per-action-type threshold instead (+0.005 to +0.017). In the
-current build Doku ranks 8th, Frimpong 1st and Messi (10,710 actions) 2nd. The held-out correlation itself is
+current build Doku ranks 5th and Messi (10,710 actions) 1st. The held-out correlation itself is
 only ~0.29: half a sample predicts the other half's competence weakly, so
 individual ranks carry real noise. On the same PL 2015/16 that buried Kanté in v3,
 competence lifted him to **#24** (2026-12-12 build; not re-run).
 
 **Honest caveats:** the very top-10 is still winger-heavy (elite dribblers
 score high vs winger peers — but with ρ(goals)≈0 it's competence, not intent);
-competence still correlates 0.46 with VAEP (a role-relative lens *on*
+competence still correlates 0.49 with VAEP (a role-relative lens *on*
 possession value); goalkeepers rank via distribution. It is not claimed to
 beat VAEP/xT on any task — it answers a different question (role competence).
 
@@ -190,7 +195,7 @@ a routine pass carrying nearly identical raw ΔP.
 
 ## What's still open
 
-- **v3's progressive correlation is only modestly positive** (+0.11), not
+- **v3's progressive correlation is only modestly positive** (+0.09), not
   strongly so. The next lever is moment-type value weighting, not more tuning.
 - **Expert-preference calibration** is scaffolded (Bradley-Terry reward
   model over pairwise moment judgments) but unfit — it needs real labeled

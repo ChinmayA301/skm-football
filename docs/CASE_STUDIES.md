@@ -65,8 +65,8 @@ Use the leaderboard to compare teammates in the same role (e.g. two central midf
 `skm_v3` z-scores each player against their own position group instead of
 the whole league — the fix for the Xhaka problem above. On the 216-match
 sample, position leaders by v3 are face-valid: ball-playing centre-backs
-(Kalidou Koulibaly, Young-Gwon Kim), Hakan Çalhanoğlu and Remo Freuler at
-defensive midfield, Yassine Bounou as the top goalkeeper. Full methodology
+(Samet Akaydin, Kalidou Koulibaly, Young-Gwon Kim), Hakan Çalhanoğlu and
+Remo Freuler at defensive midfield, Lukáš Hrádecký as the top goalkeeper. Full methodology
 and validation targets: [RESULTS.md](RESULTS.md).
 
 ## Video intelligence: real defender geometry
