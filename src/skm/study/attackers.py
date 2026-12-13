@@ -253,7 +253,7 @@ def build_all(processes: int = 4) -> Dict[str, str]:
 
 # --------------------------------------------------------------------------- value
 
-VAEP_TRAIN_GAMES_PER_SEASON = 250  # × 2 other seasons = 500 training games per model; 568 features → ~1 GB per season
+VAEP_TRAIN_GAMES_PER_SEASON = 200  # × 2 other seasons = 400 training games per model; 568 features → ~1 GB per season
 SEED = 0
 
 
@@ -332,7 +332,7 @@ def fit_vaep_crossfit(actions: pd.DataFrame, games: pd.DataFrame, processes: int
     action is rated by a model that saw its own season. Learner:
     HistGradientBoosting (the repo's sklearn GBM is too slow at this size).
     """
-    from multiprocessing import Pool
+    from multiprocessing import get_context
 
     from sklearn.ensemble import HistGradientBoostingClassifier
 
@@ -340,26 +340,33 @@ def fit_vaep_crossfit(actions: pd.DataFrame, games: pd.DataFrame, processes: int
     rng = np.random.default_rng(SEED)
     sample = {s: rng.choice(g["game_id"].to_numpy(), min(VAEP_TRAIN_GAMES_PER_SEASON, len(g)), replace=False)
               for s, g in games.groupby("season")}
+    # Spawned (not forked) workers: they inherit none of the parent's memory.
+    ctx = get_context("spawn")
     train = {}
-    with Pool(processes) as pool:
+    with ctx.Pool(processes) as pool:
         for s, ids in sample.items():
             parts = pool.map(_features_chunk, [(c, homes) for c in _chunks(actions, ids, processes * 4)])
             train[s] = (np.vstack([p[0] for p in parts]), np.vstack([p[1] for p in parts]))
             logger.info("VAEP training features for %s: %s rows", s, len(train[s][0]))
-        rated = []
+    models_by_season = {}
+    for s in sample:
+        X = np.ascontiguousarray(np.vstack([train[o][0] for o in train if o != s]), dtype=np.float32)
+        Y = np.vstack([train[o][1] for o in train if o != s])
+        models = []
+        for k in range(2):
+            m = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.1, max_leaf_nodes=31,
+                                               early_stopping=True, validation_fraction=0.1, random_state=SEED)
+            m.fit(X, Y[:, k])
+            models.append(m)
+        del X, Y
+        models_by_season[s] = tuple(models)
+        logger.info("VAEP model for %s trained", s)
+    del train
+    rated = []
+    with ctx.Pool(processes) as pool:
         for s, g in games.groupby("season"):
-            X = np.vstack([train[o][0] for o in train if o != s])
-            Y = np.vstack([train[o][1] for o in train if o != s])
-            models = []
-            for k in range(2):
-                m = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.1, max_leaf_nodes=31,
-                                                   early_stopping=True, validation_fraction=0.1, random_state=SEED)
-                m.fit(X, Y[:, k])
-                models.append(m)
-            del X, Y
-            logger.info("VAEP model for %s trained", s)
             season_actions = actions[actions["game_id"].isin(set(g["game_id"]))]
-            parts = pool.map(_rate_chunk, [(c, homes, tuple(models)) for c in
+            parts = pool.map(_rate_chunk, [(c, homes, models_by_season[s]) for c in
                                            _chunks(season_actions, g["game_id"], processes * 8)])
             rated.append(pd.concat(parts, ignore_index=True))
             logger.info("VAEP rated %s", s)
