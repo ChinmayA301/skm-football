@@ -58,6 +58,9 @@ VAEP_NR_ACTIONS = 10
 VAEP_NB_PREV_ACTIONS = 3
 VAEP_N_ESTIMATORS = 80
 VAEP_MAX_DEPTH = 3
+# Seed for VAEP's train/validation split. Unseeded, two rebuilds of identical
+# code gave player ΔP/90 rank rho ~0.79; seeded, rebuilds are reproducible.
+VAEP_SPLIT_SEED = 42
 
 # Role clustering
 ROLE_N_CLUSTERS = 7

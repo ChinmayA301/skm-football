@@ -19,7 +19,12 @@ from socceraction.vaep import formula as vaep_formula
 from socceraction.vaep import labels as vaep_lab
 from socceraction.vaep.base import xfns_default
 
-from skm.config import VAEP_MAX_DEPTH, VAEP_N_ESTIMATORS, VAEP_NB_PREV_ACTIONS
+from skm.config import (
+    VAEP_MAX_DEPTH,
+    VAEP_N_ESTIMATORS,
+    VAEP_NB_PREV_ACTIONS,
+    VAEP_SPLIT_SEED,
+)
 
 
 class SklearnVAEP:
@@ -46,10 +51,12 @@ class SklearnVAEP:
         X: pd.DataFrame,
         y: pd.DataFrame,
         val_size: float = 0.2,
+        seed: int = VAEP_SPLIT_SEED,
     ) -> "SklearnVAEP":
         cols = vaep_fs.feature_column_names(self.xfns, self.nb_prev_actions)
         n = len(X)
-        idx = np.random.permutation(n)
+        # Seeded so a rebuild on the same actions reproduces the same models.
+        idx = np.random.default_rng(seed).permutation(n)
         split = math.floor(n * (1 - val_size))
         train_idx = idx[:split]
 

@@ -6,9 +6,15 @@ import logging
 import os
 from typing import List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
-from skm.config import VAEP_MAX_DEPTH, VAEP_N_ESTIMATORS, VAEP_NB_PREV_ACTIONS
+from skm.config import (
+    VAEP_MAX_DEPTH,
+    VAEP_N_ESTIMATORS,
+    VAEP_NB_PREV_ACTIONS,
+    VAEP_SPLIT_SEED,
+)
 from skm.models.booster_compat import stub_broken_boosters
 
 logger = logging.getLogger(__name__)
@@ -82,6 +88,8 @@ def train_vaep(
                 if learner == "xgboost"
                 else {"n_estimators": n_estimators, "max_depth": max_depth}
             )
+            # socceraction's VAEP.fit splits with the global np.random state.
+            np.random.seed(VAEP_SPLIT_SEED)
             vaep.fit(
                 X,
                 y,
