@@ -176,7 +176,8 @@ Reports write to `data/reports/` (not committed; regenerate after building score
 | [docs/SKM_MARKET_POSITIONING.md](docs/SKM_MARKET_POSITIONING.md) | What SKM can and cannot claim vs. market stats |
 | [docs/CASE_STUDIES.md](docs/CASE_STUDIES.md) | Example players (validation narratives) |
 | [docs/RELATED_WORK.md](docs/RELATED_WORK.md) | VAEP, xT, and related frameworks |
-| [docs/ELITE_ATTACKER_STUDY.md](docs/ELITE_ATTACKER_STUDY.md) | Pre-registered validation chapter: cross-league attacking quality (designed, not run) |
+| [docs/ELITE_ATTACKER_STUDY.md](docs/ELITE_ATTACKER_STUDY.md) | Pre-registered validation chapter: cross-league attacking quality |
+| [docs/ELITE_ATTACKER_RESULTS.md](docs/ELITE_ATTACKER_RESULTS.md) | Its results on OpenPlay 2023/24–2025/26: H1 and H3 supported, H2 null, H5 falsified |
 | [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) | One real action, fully decomposed |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Streamlit Cloud deployment |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, tests, and contribution guide |

@@ -1,8 +1,9 @@
 # The Elite Attacker Paradox — empirical validation chapter (pre-registered design)
 
-> **Status: designed, not executed.** No result in this document is an
-> empirical finding. No conclusion about which league has better attackers
-> has been established. Any numbers below are design parameters, not data.
+> **Status: executed (SKM-Lite, OpenPlay 2023/24–2025/26).** Results and
+> deviations are in [`ELITE_ATTACKER_RESULTS.md`](ELITE_ATTACKER_RESULTS.md).
+> This document is the design as pre-registered. Numbers here are design
+> parameters, not data.
 
 **Research question.** Does the Premier League's competitive strength
 translate into superior *individual* attacking quality once opposition,

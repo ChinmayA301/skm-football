@@ -141,9 +141,9 @@ moment-preference labels — not automated guesses.
 ## Also next
 
 - **Cross-league validation chapter** — [ELITE_ATTACKER_STUDY.md](ELITE_ATTACKER_STUDY.md):
-  pre-registered design for testing whether SKM-style execution-above-expectation
-  ports across leagues better than output metrics. Designed, not executed; a
-  national-team pilot runs on current data, the full study needs a new source.
+  pre-registered design, **executed** on OpenPlay 2023/24–2025/26 (SKM-Lite);
+  see [ELITE_ATTACKER_RESULTS.md](ELITE_ATTACKER_RESULTS.md). H1 and H3 are
+  supported, H2 is null, H5 is falsified. Next: a more reliable season-level AQ.
 - **Expert calibration** (pairwise moment preferences) — scaffolded, needs
   real labels.
 - **Fitted blend weights** for v5 once a validation target (expert labels or
