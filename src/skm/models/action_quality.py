@@ -32,7 +32,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -77,8 +77,17 @@ def score_diff_before(actions: pd.DataFrame, games: pd.DataFrame) -> pd.Series:
     return pd.Series(diff, index=a.index).reindex(actions.index)
 
 
-def context_features(actions: pd.DataFrame, games: pd.DataFrame, feature_set: str = "situation") -> pd.DataFrame:
-    """Pre-action context X, with every team attacking left→right."""
+def context_features(
+    actions: pd.DataFrame,
+    games: pd.DataFrame,
+    feature_set: str = "situation",
+    extra: Sequence[str] = (),
+) -> pd.DataFrame:
+    """Pre-action context X, with every team attacking left→right.
+
+    ``extra`` names additional pre-action columns on ``actions`` to include
+    as they are (e.g. ``opp_elo``, the opponent's pre-match Elo).
+    """
     if feature_set not in FEATURE_SETS:
         raise ValueError(f"feature_set must be one of {FEATURE_SETS}")
     home = actions["game_id"].map(games.set_index("game_id")["home_team_id"])
@@ -97,6 +106,8 @@ def context_features(actions: pd.DataFrame, games: pd.DataFrame, feature_set: st
         X[c] = actions[c].astype(float) if c in actions else np.nan
     pos = actions["position_group"] if "position_group" in actions else pd.Series(index=actions.index, dtype=object)
     X["pos_code"] = pos.map(POSITION_CODES).astype(float)
+    for c in extra:
+        X[c] = actions[c].astype(float)
     if feature_set in ("decision", "execution"):
         X["type_id"] = actions["type_id"]
     if feature_set == "execution":
@@ -133,9 +144,10 @@ def action_quality(
     value_col: str = "delta_p",
     feature_set: str = "situation",
     n_folds: int = 5,
+    extra: Sequence[str] = (),
 ) -> pd.DataFrame:
     """Add ``aq_expected`` and ``aq`` (= value − expected) to the actions."""
-    X = context_features(actions, games, feature_set)
+    X = context_features(actions, games, feature_set, extra)
     y = actions[value_col].astype(float)
     out = actions.copy()
     out["aq_expected"] = expected_value(X, y, actions["game_id"], n_folds=n_folds)
