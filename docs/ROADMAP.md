@@ -143,8 +143,8 @@ moment-preference labels — not automated guesses.
 - **Cross-league validation chapter** — [ELITE_ATTACKER_STUDY.md](ELITE_ATTACKER_STUDY.md):
   pre-registered design, **executed** on OpenPlay 2023/24–2025/26 (SKM-Lite);
   see [ELITE_ATTACKER_RESULTS.md](ELITE_ATTACKER_RESULTS.md). H1 and H3 are
-  supported, H2 is null, H5 is falsified (also on a rank-based AQ). Next: a low-block
-  term so that execution separates from team dominance.
+  supported, H2 is null, H5 is falsified (also on a rank-based AQ). Event-only low-block
+  proxies don't remove the team-dominance penalty; that needs 360 data.
 - **Expert calibration** (pairwise moment preferences) — scaffolded, needs
   real labels.
 - **Fitted blend weights** for v5 once a validation target (expert labels or

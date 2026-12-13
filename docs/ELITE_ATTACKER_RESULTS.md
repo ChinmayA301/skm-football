@@ -255,11 +255,65 @@ how much value they create.
   not better.
 - H1 and H3 are unaffected.
 
+### 6b. Low-block proxies in the expectation model
+
+**What was added.** §6 attributed part of the A − B gap to a penalty for
+team dominance and suspected deep defensive blocks. To test that, the
+expectation model E[VAEP | situation, opponent Elo] gained four event-only
+proxies. Each is computed only from actions *before* the current one:
+
+- the opponent's mean defensive-action height (tackles, interceptions,
+  clearances, fouls; metres from its own goal) over the last 10 minutes
+- the acting team's share of actions over the last 10 minutes
+- the share of the acting team's actions that started in the final third,
+  over the last 10 minutes
+- the opponent's defensive-action height over its other games that season
+
+Code: `block_features` in `src/skm/models/action_quality.py` (unit-tested)
+and `lowblock_stage` in `src/skm/study/attackers.py`. The result is stored
+as a separate column (`aq_lb`), so §2–§6 still reproduce.
+
+**The proxy detects deep blocks.** Team dominance correlates with the
+opponent defensive height an attacker faces at ρ = −0.48. Dominant teams'
+attackers meet deeper defending.
+
+**It doesn't change AQ.**
+
+| | Ranked AQ (§6) | Ranked AQ + low-block proxies |
+|---|---|---|
+| Out-of-fold R² of the expectation model (per action) | 0.0129 | 0.0128 |
+| ρ(team dominance, ranked AQ) | −0.22 | −0.21 |
+| H2r A − B | +0.0095 [+0.0011, +0.0170] | +0.0093 [+0.0002, +0.0165], Holm 0.092 |
+| H2r A − B, dominance-adjusted | +0.0061 [−0.0022, +0.0131] | +0.0061 [−0.0024, +0.0128] |
+| H5r ρ domestic ↔ UCL (npxG+xA 0.57) | 0.52 | 0.51 |
+| Season-to-season ρ | 0.45 | 0.46 |
+| Movers' pre/post ρ | 0.33 | 0.34 |
+
+**Why not.**
+
+1. The location features already carry most of it. A deep block pushes
+   the attacking team's actions into the final third, and the model
+   already prices them by location.
+2. Cohorts A and B face equally deep defending on this proxy: 34.5 m vs
+   33.9 m, against 37.4–37.5 m for cohorts C and D. Block *depth* therefore
+   cannot explain why B ranks below A.
+
+The superclubs' remaining penalty must come from something an event-only
+proxy doesn't see: how compact the block is, how many defenders are behind
+the ball, or how the superclubs play (recycling possession rather than
+forcing actions). Alternatively, VAEP may undervalue actions by teams whose
+scoring probability is already high.
+
+**Verdicts unchanged.** H2: no execution gap in either direction once
+dominance is allowed for. H5: AQ ports about as well as xG-based output,
+not better.
+
 ## 7. Next steps that would change the conclusions
 
-- **A low-block term in the expectation model.** 360 freeze frames, or an
-  event-only proxy such as the opponent's defensive-line height, could
-  separate execution from the dominance penalty found in §6.
+- **A compactness term, not just depth.** §6b's event-only depth proxy
+  detects deep blocks but leaves AQ unchanged. Separating execution from
+  the dominance penalty needs 360 freeze frames: defenders behind the ball,
+  and the space between the lines.
 - **Lower-variance VAEP.** More training games or ensembling. The StatsBomb
   ceiling check showed model variance, not the data provider, limits
   agreement.
