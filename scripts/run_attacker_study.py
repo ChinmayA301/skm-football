@@ -18,6 +18,7 @@ OpenPlay, and per-player numbers are not published; see OPENPLAY_AUDIT.md).
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 from typing import Callable, Dict, List
 
 import numpy as np
@@ -44,8 +45,9 @@ METRICS = {
 
 
 def cluster_boot(df: pd.DataFrame, stat: Callable[[pd.DataFrame], float], cluster: str = "club",
-                 strata: str | None = "cohort", n: int = B) -> np.ndarray:
+                 strata: str | None = "cohort", n: int | None = None) -> np.ndarray:
     """Bootstrap ``stat`` resampling clusters (within strata)."""
+    n = n or B
     groups = {k: g for k, g in df.groupby(strata)} if strata else {"all": df}
     by_cluster = {k: {c: x for c, x in g.groupby(cluster)} for k, g in groups.items()}
     out = np.empty(n)
@@ -301,8 +303,13 @@ def sensitivity(ps: pd.DataFrame) -> None:
 
 
 def main(argv: List[str] | None = None) -> int:
-    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args(argv)
-    ps = pd.read_parquet(st.STUDY_DIR / "player_seasons.parquet")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--study-dir", default=str(st.STUDY_DIR))
+    ap.add_argument("--boot", type=int, default=2000)
+    args = ap.parse_args(argv)
+    global B
+    B = args.boot
+    ps = pd.read_parquet(Path(args.study_dir) / "player_seasons.parquet")
     att = ps[ps.eligible & ps.cohort.notna()].copy()
     print("Elite Attacker study — SKM-Lite, OpenPlay 2023/24–2025/26")
     print(f"eligible attacker-seasons: {len(att)}  players: {att.player_id.nunique()}  clubs: {att.club.nunique()}")

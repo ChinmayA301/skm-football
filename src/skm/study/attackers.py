@@ -418,6 +418,7 @@ def fit_difficulty(ltr: pd.DataFrame) -> pd.Series:
     """Event-only difficulty D = 1/P(success) on left-to-right coordinates (SKM-Lite: no pressure)."""
     from skm.models.difficulty import compute_difficulty, fit_difficulty_model
 
+    ltr = ltr.assign(under_pressure=False)  # SKM-Lite: OpenPlay has no pressure events
     sample = ltr.sample(min(len(ltr), 1_000_000), random_state=SEED)
     model, scaler, cols = fit_difficulty_model(sample)
     return compute_difficulty(ltr, model, scaler, cols)
@@ -445,9 +446,17 @@ def value_stage(out: Path = STUDY_DIR, processes: int = 4) -> Path:
     actions["team_elo"] = np.where(is_home, h_elo, a_elo).astype("float32")
     actions["opp_elo"] = np.where(is_home, a_elo, h_elo).astype("float32")
 
-    logger.info("VAEP (%s actions, %s games)", len(actions), len(games))
-    vaep = fit_vaep_crossfit(actions, games, processes)
+    vaep_path = out / "vaep.parquet"
+    if vaep_path.exists():
+        vaep = pd.read_parquet(vaep_path)
+    else:
+        logger.info("VAEP (%s actions, %s games)", len(actions), len(games))
+        vaep = fit_vaep_crossfit(actions, games, processes)
+        vaep.to_parquet(vaep_path, index=False)
     actions = actions.merge(vaep, on=["game_id", "action_id"], how="left")
+    # A few converted actions carry no end point; treat them as ending where they start.
+    for c in ("x", "y"):
+        actions[f"end_{c}"] = actions[f"end_{c}"].fillna(actions[f"start_{c}"])
 
     ltr = left_to_right(actions, home)
     actions["xg"] = fit_xg_crossfit(ltr).astype("float32")

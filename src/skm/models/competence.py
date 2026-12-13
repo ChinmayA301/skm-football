@@ -60,9 +60,13 @@ MIN_BUCKET = 30  # (position, action_type) buckets smaller than this are pooled
 
 
 def _action_type_names(actions: pd.DataFrame) -> pd.Series:
-    import socceraction.spadl as spadl
+    if "type_name" in actions:
+        return actions["type_name"]
+    from socceraction.spadl import config as spadl_config
 
-    return spadl.add_names(actions)["type_name"]
+    # Only the action type is needed; this avoids add_names' requirement for
+    # result and body-part columns.
+    return actions["type_id"].map(dict(enumerate(spadl_config.actiontypes)))
 
 
 def competence_scores(
