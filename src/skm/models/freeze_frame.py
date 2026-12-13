@@ -35,6 +35,7 @@ import pandas as pd
 from skm.config import (
     ACTIONS_360_PARQUET,
     ACTIONS_SCORED_PARQUET,
+    GAMES_PARQUET,
     PRESSURE_RADIUS_TIGHT_M,
     PRESSURE_RADIUS_WIDE_M,
 )
@@ -121,20 +122,22 @@ def attach_frame_features(actions: pd.DataFrame, max_games: Optional[int] = None
     return out.merge(feats, on="original_event_id", how="left")
 
 
-def fit_difficulty_360(actions: pd.DataFrame) -> pd.Series:
+def fit_difficulty_360(actions: pd.DataFrame, games: pd.DataFrame) -> pd.Series:
     """Refit completion difficulty with pressure geometry on covered rows.
 
     Returns D_360 aligned to actions: geometry-aware where frames exist,
-    otherwise the existing event-only D.
+    otherwise the existing event-only D. SPADL coordinates are converted to
+    the acting team's left-to-right frame first (as in the event-only model);
+    the frame features are already relative to the actor.
     """
     import socceraction.spadl as spadl
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
 
     from skm.config import D_CLIP
-    from skm.models.difficulty import ON_BALL_TYPES
+    from skm.models.difficulty import ON_BALL_TYPES, to_left_to_right
 
-    named = spadl.add_names(actions)
+    named = spadl.add_names(to_left_to_right(actions, games))
     named["dist"] = np.sqrt(
         (named["end_x"] - named["start_x"]) ** 2 + (named["end_y"] - named["start_y"]) ** 2
     ).fillna(0)
@@ -189,7 +192,8 @@ def main(argv: Optional[list] = None) -> int:
     actions = attach_frame_features(actions, max_games=args.max_games)
 
     covered = actions["nearest_def_m"].notna()
-    actions["D_360"] = fit_difficulty_360(actions).values
+    games = pd.read_parquet(GAMES_PARQUET)
+    actions["D_360"] = fit_difficulty_360(actions, games).values
     actions["skm_360"] = combine_skm(actions, d_col="D_360").values
 
     out = Path(args.output)

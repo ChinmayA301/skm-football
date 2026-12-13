@@ -98,8 +98,10 @@ def run_phase2(
     vaep = train_vaep(games, actions)
     actions = rate_all_actions(games, actions, vaep)
 
-    d_model, d_scaler, d_cols = fit_difficulty_model(actions)
-    actions["D"] = compute_difficulty(actions, d_model, d_scaler, d_cols).values
+    # D's completion model uses raw coordinates, so it is fitted and scored
+    # with every team attacking left to right (away actions mirrored).
+    d_model, d_scaler, d_cols = fit_difficulty_model(actions, games)
+    actions["D"] = compute_difficulty(actions, games, d_model, d_scaler, d_cols).values
 
     actions["C"] = compute_context(actions, games).values
 
@@ -124,7 +126,7 @@ def run_phase2(
 
             actions = attach_frame_features(actions)
             actions["D_event"] = actions["D"]
-            actions["D"] = fit_difficulty_360(actions).values
+            actions["D"] = fit_difficulty_360(actions, games).values
         except Exception as exc:
             logger.warning("360 layer failed (%s); keeping event-only D", exc)
 
